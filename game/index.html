@@ -37,14 +37,17 @@ canvas{display:block;background:#080a10;border-radius:8px;width:min(100%,calc((1
 <main>
 <header><h1>Arena Milkshake</h1><span id="network-status" role="status" aria-live="polite"></span>
 <div class="fx-header-actions">
-<details class="fx-settings xbox-settings"><summary>Controle Xbox</summary><div class="fx-options">
-  <label><input id="xbox-enabled" type="checkbox" checked> Usar controle Xbox</label>
+<details class="fx-settings xbox-settings"><summary>Controle</summary><div class="fx-options">
+  <label><input id="xbox-enabled" type="checkbox" checked> Usar controle</label>
+  <label>Perfil <select id="controller-profile"><option value="auto">Automático</option><option value="playstation">PlayStation</option><option value="xbox">Xbox</option></select></label>
   <p id="xbox-status" role="status">Conecte por USB ou Bluetooth e pressione um botão.</p>
-  <dl><dt>Seleção</dt><dd>Analógico esquerdo ou direcional · A confirma · B volta · LB/RB escolhem titular e reserva</dd>
-  <dt>Defesa</dt><dd>LT defende · ↑ pula · ↓ agacha no Combate 2.0</dd>
+  <dl><dt>Seleção</dt><dd>Analógico esquerdo ou direcional · A/✕ confirma · B/○ volta · LB/RB ou L1/R1 escolhem titular e reserva</dd>
+  <dt>Movimento</dt><dd>Analógico esquerdo ou direcional · ↑ pula · ↓ agacha no Combate 2.0</dd>
   <dt>Combate 2.0</dt><dd>X/Y/RB socos · A/B/RT chutes · LB + X/Y especiais</dd>
   <dt>Clássico</dt><dd>X/Y/RB soco · A/B/RT chute · LB + X/Y especiais</dd>
-  <dt>Durante a luta</dt><dd>View (⧉) troca nas duplas · analógico direito pressionado provoca · Menu (☰) abre o menu</dd></dl>
+  <dt>Xbox</dt><dd>LT defende · View (⧉) troca nas duplas · Menu (☰) pausa</dd>
+  <dt>PlayStation</dt><dd>No analógico direito, ←/→ dão socos, ↑/↓ dão chutes e as diagonais dão golpes fortes. L1/L2/R1/R2 defendem · □/△ especiais · ✕ pulo · ○ troca nas duplas · Options pausa.</dd>
+  <dt>Provocação</dt><dd>Pressione o analógico direito (R3 no PlayStation).</dd></dl>
 </div></details>
 <details class="fx-settings"><summary>Gráficos</summary><div id="fx-options" class="fx-options">
   <label>Qualidade <select name="quality"><option value="low">Baixo</option><option value="medium">Médio</option><option value="high">Alto</option><option value="ultra">Ultra</option></select></label>

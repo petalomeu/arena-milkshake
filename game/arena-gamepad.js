@@ -1,14 +1,20 @@
 'use strict';
 
 const arenaGamepad = (()=>{
-  // W3C Standard Gamepad mapping. Xbox trigger values can be analog.
+  // W3C Standard Gamepad indices are shared by Xbox and PlayStation controllers.
   const xbox={a:0,b:1,x:2,y:3,lb:4,rb:5,lt:6,rt:7,view:8,menu:9,rs:11,up:12,down:13,left:14,right:15};
   const fightButtons={0:'kick1',1:'kick2',2:'punch1',3:'punch2',5:'punch3',6:'guard',7:'kick3',8:'tag'};
+  const playStationButtons={0:'jump',1:'tag',2:'special1',3:'special2',4:'guard',5:'guard',6:'guard',7:'guard',8:'tag'};
   const status=document.querySelector('#xbox-status');
   const enabledInput=document.querySelector('#xbox-enabled');
+  const profileInput=document.querySelector('#controller-profile');
   const devices=new Map();
   let enabled=true, previousPhase, previousOnline, previousMode;
-  try{enabled=localStorage.getItem('arena-xbox')!=='off';}catch{}
+  try{
+    enabled=localStorage.getItem('arena-xbox')!=='off';
+    const profile=localStorage.getItem('arena-controller-profile');
+    if(['auto','xbox','playstation'].includes(profile))profileInput.value=profile;
+  }catch{}
   enabledInput.checked=enabled;
   const report=text=>{if(status.textContent!==text)status.textContent=text;};
 
@@ -21,6 +27,7 @@ const arenaGamepad = (()=>{
     for(const action of state.actions)dispatch(state,action,false);
     state.actions.clear();
     state.bindings.clear();
+    state.strike=null;
     state.neutral=false;
     state.nextMove=0;
   }
@@ -31,6 +38,18 @@ const arenaGamepad = (()=>{
     if(value<=-(previous===-1 ? .35 : .55))return -1;
     if(value>=(previous===1 ? .35 : .55))return 1;
     return 0;
+  }
+
+  function profileFor(pad){
+    if(profileInput.value!=='auto')return profileInput.value;
+    return /054c|playstation|dualsense|dualshock|wireless controller/i.test(pad.id) && !/xbox|045e/i.test(pad.id)
+      ? 'playstation' : 'xbox';
+  }
+
+  function rightStickStrike(x,y){
+    if(Math.abs(x)>.42 && Math.abs(y)>.42)return y<0 ? 'punch3' : 'kick3';
+    if(Math.abs(x)>=Math.abs(y))return x<0 ? 'punch1' : 'punch2';
+    return y<0 ? 'kick1' : 'kick2';
   }
 
   function selectionInput(player,buttons,pressed,direction,state){
@@ -75,7 +94,7 @@ const arenaGamepad = (()=>{
     card.focus({preventScroll:true});card.scrollIntoView({block:'nearest',inline:'nearest'});
   }
 
-  function fightInput(state,buttons,pressed,horizontal,vertical){
+  function fightInput(state,buttons,pressed,horizontal,vertical,rx,ry){
     if(pressed(xbox.menu)){
       const paused=combat2.isPaused();
       combat2.setPaused(!paused);
@@ -90,14 +109,22 @@ const arenaGamepad = (()=>{
     const next=new Set();
     if(horizontal)next.add(horizontal<0 ? 'left' : 'right');
     if(vertical)next.add(vertical<0 ? 'jump' : 'crouch');
-    for(const [button,normal] of Object.entries(fightButtons)){
+    const playStation=state.profile==='playstation';
+    for(const [button,normal] of Object.entries(playStation ? playStationButtons : fightButtons)){
       if(!buttons[button]){state.bindings.delete(button);continue;}
       if(pressed(button)){
-        const special=buttons[xbox.lb] && (Number(button)===xbox.x || Number(button)===xbox.y);
+        const special=!playStation && buttons[xbox.lb] && (Number(button)===xbox.x || Number(button)===xbox.y);
         state.bindings.set(button,special ? Number(button)===xbox.x ? 'special1' : 'special2' : normal);
       }
       const action=state.bindings.get(button);
       if(action)next.add(action);
+    }
+    if(playStation){
+      const distance=Math.hypot(rx,ry);
+      // Recenter the stick before starting another strike.
+      if(distance<.35)state.strike=null;
+      if(!state.strike && distance>=.65)state.strike=rightStickStrike(rx,ry);
+      if(state.strike)next.add(state.strike);
     }
     for(const action of state.actions)if(!next.has(action))dispatch(state,action,false);
     for(const action of next)if(!state.actions.has(action))dispatch(state,action,true);
@@ -125,11 +152,13 @@ const arenaGamepad = (()=>{
       const player=players.find(candidate=>![...devices.values()].some(state=>state.player===candidate));
       if(player!==undefined)devices.set(pad.index,{player,buttons:[],bindings:new Map(),actions:new Set(),neutral:false,x:0,y:0,direction:null,nextMove:0});
     }
-    report(devices.size ? [...devices.values()].map(state=>'P'+(state.player+1)+' com controle').join(' · ') :
+    report(devices.size ? standard.filter(pad=>devices.has(pad.index)).map(pad=>'P'+(devices.get(pad.index).player+1)+' · '+(profileFor(pad)==='playstation' ? 'PlayStation' : 'Xbox')).join(' · ') :
       connected.length ? 'Controle detectado sem mapeamento padrão.' : 'Conecte por USB ou Bluetooth e pressione um botão.');
     for(const pad of standard){
       const state=devices.get(pad.index);
       if(!state)continue;
+      const profile=profileFor(pad);
+      if(state.profile!==profile){release(state);state.profile=profile;}
       state.modern=modern;
       const buttons=Array.from(pad.buttons,button=>button.pressed || button.value>=.55);
       const before=state.buttons;
@@ -139,11 +168,13 @@ const arenaGamepad = (()=>{
       state.y=axis(pad.axes[1] ?? 0,state.y);
       const horizontal=buttons[xbox.left] || buttons[xbox.right] ? Number(buttons[xbox.right])-Number(buttons[xbox.left]) : state.x;
       const vertical=buttons[xbox.up] || buttons[xbox.down] ? Number(buttons[xbox.down])-Number(buttons[xbox.up]) : state.y;
-      if(!state.neutral){state.neutral=!buttons.some(Boolean) && !horizontal && !vertical;continue;}
+      const rx=pad.axes[2] ?? 0,ry=pad.axes[3] ?? 0;
+      if(!state.neutral){state.neutral=!buttons.some(Boolean) && !horizontal && !vertical &&
+        (profile!=='playstation' || Math.hypot(rx,ry)<.35);continue;}
       if(phase==='characters' || phase==='stages'){
         const direction=horizontal ? horizontal<0 ? 'left' : 'right' : vertical ? vertical<0 ? 'up' : 'down' : null;
         selectionInput(state.player,buttons,pressed,direction,state);
-      }else if(phase==='fight')fightInput(state,buttons,pressed,horizontal,vertical);
+      }else if(phase==='fight')fightInput(state,buttons,pressed,horizontal,vertical,rx,ry);
       else if(phase==='end' && (!online || online.role==='host')){
         if(pressed(xbox.a) || pressed(xbox.menu))document.querySelector('#rematch').click();
         else if(pressed(xbox.b))returnToSelection();
@@ -155,6 +186,10 @@ const arenaGamepad = (()=>{
     enabled=enabledInput.checked;
     try{localStorage.setItem('arena-xbox',enabled ? 'on' : 'off');}catch{}
     if(!enabled){releaseAll();devices.clear();report('Controle desativado.');}
+  });
+  profileInput.addEventListener('change',()=>{
+    releaseAll();
+    try{localStorage.setItem('arena-controller-profile',profileInput.value);}catch{}
   });
   window.addEventListener('blur',releaseAll);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseAll();});
