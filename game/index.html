@@ -33,16 +33,31 @@ canvas{display:block;background:#080a10;border-radius:8px;width:min(100%,calc((1
 @media(max-width:420px){.champion-preview{grid-template-columns:90px minmax(0,1fr);gap:10px}.champion-preview strong{font-size:24px}.champion-preview .special-name{padding:5px 7px}}
 </style>
 <link rel="stylesheet" href="selection.css">
+<link rel="stylesheet" href="arena-fx.css">
 <main>
-<header><h1>Arena Milkshake</h1><span id="network-status" role="status" aria-live="polite"></span><button id="fullscreen" type="button" class="secondary" aria-label="Ativar tela cheia">Tela cheia ⛶</button></header>
+<header><h1>Arena Milkshake</h1><span id="network-status" role="status" aria-live="polite"></span>
+<div class="fx-header-actions">
+<details class="fx-settings xbox-settings"><summary>Controle Xbox</summary><div class="fx-options">
+  <label><input id="xbox-enabled" type="checkbox" checked> Usar controle Xbox</label>
+  <p id="xbox-status" role="status">Conecte por USB ou Bluetooth e pressione um botão.</p>
+  <dl><dt>Seleção</dt><dd>Analógico esquerdo ou direcional · A confirma · B volta · LB/RB escolhem titular e reserva</dd>
+  <dt>Defesa</dt><dd>LT defende · ↑ pula · ↓ agacha no Combate 2.0</dd>
+  <dt>Combate 2.0</dt><dd>X/Y/RB socos · A/B/RT chutes · LB + X/Y especiais</dd>
+  <dt>Clássico</dt><dd>X/Y/RB soco · A/B/RT chute · LB + X/Y especiais</dd>
+  <dt>Durante a luta</dt><dd>View (⧉) troca nas duplas · analógico direito pressionado provoca · Menu (☰) abre o menu</dd></dl>
+</div></details>
+<details class="fx-settings"><summary>Gráficos</summary><div id="fx-options" class="fx-options">
+  <label>Qualidade <select name="quality"><option value="low">Baixo</option><option value="medium">Médio</option><option value="high">Alto</option><option value="ultra">Ultra</option></select></label>
+  <label><input type="checkbox" name="flashes"> Reduzir flashes</label>
+  <label><input type="checkbox" name="shake"> Reduzir tremores e zoom</label>
+  <a href="fx-lab.html">Laboratório de efeitos</a>
+</div></details>
+<button id="fullscreen" type="button" class="secondary" aria-label="Ativar tela cheia">Tela cheia ⛶</button>
+</div></header>
 <div class="connection-bar"><div class="actions"><button id="create-room" type="button">Criar sala online</button><input id="room-code" placeholder="Código da sala" aria-label="Código da sala" maxlength="10"><button id="join-room" type="button">Entrar na sala</button></div><p id="room-status" role="status"></p></div>
 <div id="selection">
 <section id="characters">
-<div class="selection-heading"><div><span class="eyebrow">Duelo 1 contra 1 · escolha seu lado</span><h2>Escolha seu campeão</h2><p>Selecione um personagem, confira os golpes especiais e confirme para avançar.</p></div><span class="mode-chip">Arena de combate</span></div>
-<div class="players">
-<section class="player-panel"><div class="player-heading"><div class="player-title"><span class="player-index">01</span><h3 class="p1">Player 1</h3></div><p class="player-help">Setas para escolher · <kbd>Enter</kbd> confirmar</p></div><div class="fighter-cards"></div><button class="confirm" type="button">Confirmar campeão</button></section>
-<section class="player-panel"><div class="player-heading"><div class="player-title"><span class="player-index">02</span><h3 class="p2">Player 2</h3></div><p class="player-help"><kbd>←</kbd> <kbd>→</kbd> escolher · <kbd>J</kbd> confirmar</p></div><div class="fighter-cards"></div><button class="confirm" type="button">Confirmar campeão</button></section>
-</div>
+<div class="selection-heading"><div><h2 id="fighter-heading">Escolha seu campeão</h2><p>Selecione um personagem, confira os golpes especiais e confirme para avançar.</p></div><span class="mode-chip">Arena de combate</span></div>
 <div class="match-menu" aria-label="Configuração do duelo">
   <div class="match-modes" role="group" aria-label="Tipo de partida">
     <button id="cpu-mode" type="button" class="secondary" aria-pressed="false">Contra a máquina</button>
@@ -50,6 +65,11 @@ canvas{display:block;background:#080a10;border-radius:8px;width:min(100%,calc((1
   </div>
   <label>Dificuldade <select id="cpu-difficulty"><option value="easy">Fácil</option><option value="normal" selected>Normal</option><option value="hard">Difícil</option></select></label>
   <label>Modo de combate <select id="combat-rules"><option value="classic">Clássico</option><option value="v2">Combate 2.0</option></select></label>
+  <label>Formato <select id="match-format"><option value="solo">1 × 1</option><option value="tag">Duplas com troca</option></select></label>
+</div>
+<div class="players">
+<section class="player-panel"><div class="player-heading"><div class="player-title"><span class="player-index">01</span><h3 class="p1">Player 1</h3></div><p class="player-help">Setas para escolher · <kbd>Enter</kbd> confirmar</p></div><div class="fighter-cards"></div><button class="confirm" type="button">Confirmar campeão</button></section>
+<section class="player-panel"><div class="player-heading"><div class="player-title"><span class="player-index">02</span><h3 class="p2">Player 2</h3></div><p class="player-help"><kbd>←</kbd> <kbd>→</kbd> escolher · <kbd>J</kbd> confirmar</p></div><div class="fighter-cards"></div><button class="confirm" type="button">Confirmar campeão</button></section>
 </div>
 </section>
 <section id="stages" hidden>
@@ -95,16 +115,23 @@ canvas{display:block;background:#080a10;border-radius:8px;width:min(100%,calc((1
 <section id="combat-v2-controls" hidden></section>
 </div>
 <p id="guard-tip" hidden>Segure a defesa e use as teclas de movimento para andar protegido. Segurar e bloquear golpes consome energia. Solte para recuperar.</p>
-<div id="fight-actions" class="actions" hidden><button type="button" id="change-fighters" class="secondary">Trocar lutadores ou arena</button><button type="button" id="rematch">Reiniciar duelo</button></div>
+<div id="fight-actions" class="actions" hidden><button type="button" id="change-fighters" class="secondary">Trocar lutadores ou arena</button><button type="button" id="rematch">Reiniciar duelo</button><button type="button" id="fx-taunt" class="secondary">Provocar</button><button type="button" id="fx-taunt-p2" class="secondary">Provocar · P2</button></div>
 <div id="combat-pause" hidden><div role="dialog" aria-modal="true" aria-labelledby="combat-menu-title"><h2 id="combat-menu-title">Menu do duelo</h2><button type="button" id="combat-resume">Continuar</button></div></div>
 </main>
 <script src="combat-art.js"></script>
 <script src="combat-stance-art.js"></script>
 <script src="network-state.js"></script>
 <script src="peer-transport.js"></script>
+<script src="champion-styles.js"></script>
+<script src="tag-team.js"></script>
+<script src="character-fx.js"></script>
+<script src="arena-fx-gpu.js"></script>
+<script src="arena-fx.js"></script>
+<script src="arena-fx-audio.js"></script>
 <script src="game.js"></script>
 <script src="combat-audio.js"></script>
 <script src="combat-v2.js"></script>
+<script src="arena-gamepad.js"></script>
 </html>
 
 

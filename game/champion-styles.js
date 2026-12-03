@@ -1,0 +1,80 @@
+'use strict';
+
+// Name, combat identity, primary/accent colors, effect shape, stride timing and impact weight.
+const championStyles = [
+  ['Berranteiro', 'Passada firme e investidas que ganham espaço.', '#ffae54', '#fff0b6', 'dust', 122, 1.25, 1.12, 0, 1],
+  ['Coração de morango', 'Passos curtos para encurtar a distância e agarrar.', '#ff69b0', '#ffc4df', 'heart', 114, .94, 1.08, 1, 0],
+  ['Rei do Grau', 'Arranque pesado e golpes que empurram.', '#c894ff', '#ffd961', 'coin', 130, 1.36, 1.20, 1, 0],
+  ['Surfista prateado', 'Deslocamento liso e chutes em arco.', '#8decff', '#f2ffff', 'wave', 109, .92, 1.10, 0, -1],
+  ['Socorro expresso', 'Passos regulares e socos diretos.', '#76efbe', '#e9fff3', 'cross', 108, 1.09, 1.05, -1, 0],
+  ['Travesso', 'Passos ligeiros e ataques curtos de surpresa.', '#bcf467', '#e6ff9d', 'smoke', 80, 1.07, 1.06, -1, 0],
+  ['Churrasqueiro', 'Base larga e pancadas que afastam.', '#ff8f56', '#ffe08b', 'ember', 126, 1.28, 1.12, 1, 0],
+  ['Evolução química', 'Movimento elástico e força crescente ao longo do round.', '#f56bd6', '#b5f9ff', 'drop', 91, 1.03, 1.06, 0, -1],
+  ['Sonâmbulo', 'Passada lenta com golpes de surpresa e armadilhas.', '#a8a4ff', '#dce6ff', 'star', 139, .86, 1.06, 0, 1],
+  ['Chefinho', 'Cadência deliberada e golpes pesados.', '#ffcb62', '#fff5bc', 'cheese', 141, 1.21, 1.10, 1, 0],
+  ['Impressor', 'Passos precisos e boa resposta no soco médio.', '#5bdcfa', '#edffff', 'pixel', 104, 1.02, 1.11, 0, 0],
+  ['Felicidade em movimento', 'Passos rápidos e chutes móveis.', '#ffe071', '#ff8fc7', 'spark', 82, 1.09, 1.07, 0, -1],
+  ['Batedor digital', 'Passada medida e golpes longos para controlar espaço.', '#4affdc', '#89aaff', 'grid', 110, 1.14, 1.12, 1, 0],
+  ['Pataco', 'Passada confiante e socos que abrem espaço.', '#ffd767', '#ff905a', 'flame', 116, 1.18, 1.12, -1, 1],
+  ['Punhos fortes', 'Braços pesados, passada firme e impacto curto.', '#ff875d', '#ffd4a0', 'quake', 120, 1.38, 1.12, -1, 1],
+  ['Pequeno judoca', 'Passada leve e chutes rápidos para encurtar a distância.', '#ffe290', '#a9edff', 'ribbon', 78, 1.14, 1.08, 0, -1],
+].map(([title, description, color, accent, shape, stride, impact, special, punch, kick]) =>
+  ({title, description, color, accent, shape, stride, impact, special, punch, kick}));
+
+function paintChampionBurst(ctx, style, progress, size, face, count, slot = 0) {
+  const primary = slot === 2 ? style.accent : style.color;
+  const secondary = slot === 2 ? style.color : style.accent;
+  ctx.strokeStyle = primary;
+  ctx.lineWidth = Math.max(1, size * .06 * (1 - progress));
+  ctx.beginPath();
+  ctx.ellipse(0, 0, size * (.65 + progress), size * (.24 + progress * .5), face * -.34, -.65, 4.6);
+  ctx.stroke();
+
+  for (let i = 0; i < count; i++) {
+    const angle = i * Math.PI * 2 / count + slot * .38;
+    const distance = size * (.3 + progress * 1.45) * (i % 2 ? .72 : 1);
+    const radius = Math.max(1, size * (.075 + (i % 3) * .026) * (1 - progress * .6));
+    ctx.save();
+    ctx.translate(Math.cos(angle) * distance, Math.sin(angle) * distance * .7);
+    ctx.rotate(angle);
+    ctx.fillStyle = i % 3 ? primary : secondary;
+    ctx.strokeStyle = ctx.fillStyle;
+    ctx.lineWidth = Math.max(1, radius * .3);
+    paintChampionParticle(ctx, style.shape, radius);
+    ctx.restore();
+  }
+}
+
+function paintChampionParticle(ctx, shape, r) {
+  if (shape === 'pixel' || shape === 'grid') {
+    if (shape === 'pixel') ctx.fillRect(-r, -r, 2*r, 2*r);
+    else ctx.strokeRect(-r, -r, 2*r, 2*r);
+    return;
+  }
+  ctx.beginPath();
+  if (shape === 'heart') {
+    ctx.moveTo(0,r);ctx.bezierCurveTo(-2*r,0,-r,-2*r,0,-r);
+    ctx.bezierCurveTo(r,-2*r,2*r,0,0,r);
+  } else if (shape === 'star' || shape === 'spark' || shape === 'cross') {
+    const inner=shape==='cross' ? .55 : shape==='star' ? .33 : .18;
+    for (let i=0;i<8;i++) {
+      const angle=i*Math.PI/4, length=r*(i%2 ? inner : 1.6);
+      if(i===0)ctx.moveTo(length,0);
+      else ctx.lineTo(Math.cos(angle)*length,Math.sin(angle)*length);
+    }
+    ctx.closePath();
+  } else if (shape === 'coin' || shape === 'smoke' || shape === 'dust') {
+    ctx.ellipse(0,0,r*(shape==='dust' ? 1.65 : 1),r*(shape==='coin' ? .53 : .80),0,0,Math.PI*2);
+    if(shape==='coin' || shape==='smoke'){ctx.stroke();return;}
+  } else if (shape === 'wave' || shape === 'ribbon' || shape === 'quake') {
+    ctx.moveTo(-2*r,0);
+    if(shape==='quake'){ctx.lineTo(-r,-r);ctx.lineTo(r*.25,r);ctx.lineTo(2*r,-r);}
+    else ctx.quadraticCurveTo(0,shape==='wave' ? -2*r : 2*r,2*r,0);
+    ctx.stroke();return;
+  } else {
+    ctx.moveTo(r*(shape==='flame' ? 2.3 : 1.6),0);
+    ctx.quadraticCurveTo(-r,-r*1.5,-r,0);
+    ctx.quadraticCurveTo(-r,r*(shape==='cheese' ? .4 : 1.5),r*(shape==='ember' ? .85 : 1.6),0);
+  }
+  ctx.fill();
+}

@@ -1,0 +1,17 @@
+.fx-header-actions{display:flex;align-items:center;gap:8px}
+.fx-settings{position:relative;z-index:4;color:#f2eafa}
+.fx-settings summary{cursor:pointer;padding:.55rem .7rem;border:1px solid #5b4c72;border-radius:7px;background:#242034;font:600 .9rem system-ui}
+.fx-options{display:grid;gap:.65rem;font:500 .9rem system-ui}
+.fx-settings .fx-options{position:absolute;right:0;top:calc(100% + 7px);color:#f6eef8;background:#212033;border:1px solid #5b4c72;padding:14px;border-radius:9px;min-width:224px;box-shadow:0 15px 38px #07070bc9}
+.fx-options select{margin-left:.35rem}
+.fx-options a{color:#ffdb96}
+.fx-options input{accent-color:#ffc978}
+.fx-options :focus-visible,.fx-settings summary:focus-visible{outline:2px solid #ffdf9b;outline-offset:3px}
+.xbox-settings .fx-options{width:min(310px,82vw);right:0;margin:0}
+.xbox-settings p,.xbox-settings dl,.xbox-settings dd{margin:0}
+.xbox-settings p{color:#bceecf;font-size:.79rem}
+.xbox-settings dl{display:grid;grid-template-columns:1fr;gap:4px;font-size:.78rem}
+.xbox-settings dt{color:#ffd998;font-weight:700;margin-top:3px}
+.xbox-settings dd{line-height:1.4}
+@media(max-width:600px){.fx-header-actions{gap:4px}.fx-settings summary{font-size:.72rem;padding:.4rem}.fx-settings .fx-options{right:-3rem}}
+@media(max-width:420px){.xbox-settings .fx-options{right:auto;left:0;transform:translateX(-35%)}}

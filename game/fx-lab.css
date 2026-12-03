@@ -1,0 +1,22 @@
+:root{color-scheme:dark;font:1rem system-ui;background:#100e19;color:#f7eef9}
+*{box-sizing:border-box}
+body{margin:0}
+main{max-width:1440px;margin:auto;padding:clamp(14px,3vw,44px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:24px}
+h1{margin:0;font-size:clamp(1.7rem,3.8vw,3rem);color:#fff0d4;line-height:1.04}
+header a{color:#f4cd91;text-underline-offset:4px}
+header nav{display:flex;gap:12px 18px;flex-wrap:wrap;justify-content:flex-end}
+.lab-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(215px,270px);gap:20px}
+.lab-preview,.lab-side{border:1px solid #675678;border-radius:12px;background:#211a30;overflow:hidden}
+canvas{display:block;width:100%;height:auto;background:#181121}
+.lab-side{align-self:start;padding:17px}
+form{display:grid;gap:13px;padding-bottom:17px;border-bottom:1px solid #5b4c68;margin-bottom:17px}
+form label{display:grid;gap:5px}
+select,button{font:inherit;padding:8px 10px;min-height:39px;border:1px solid #77678a;border-radius:6px;color:inherit;background:#302541}
+button{cursor:pointer}
+button[type=submit]{background:#fac988;color:#211629;font-weight:720;border-color:#fac988}
+.lab-buttons,.lab-status{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.lab-status{justify-content:space-between;padding:12px 14px;color:#e4d0eb;font-size:.82rem}
+#lab-phase{color:#ffd193}
+@media(max-width:840px){.lab-layout{grid-template-columns:1fr}.lab-side form{grid-template-columns:repeat(2,minmax(0,1fr))}.lab-buttons{grid-column:1/-1}}
+@media(max-width:520px){header{align-items:flex-start;flex-direction:column}header nav{justify-content:flex-start}}

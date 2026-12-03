@@ -52,7 +52,7 @@ export function attachRealtime(server, sqlite) {
       if(data.type==='ping' && Number.isFinite(data.at)){send(socket,{type:'pong',at:data.at});return;}
       if(data.type!=='messages' || !Array.isArray(data.messages) || data.messages.length>64){socket.close(1008);return;}
       if(data.messages.some(message=>!message || typeof message!=='object' || typeof message.type!=='string' ||
-          (socket.player===1 && ['state','start','stage','audio'].includes(message.type)))){
+          (socket.player===1 && ['state','start','stage','audio','fx'].includes(message.type)))){
         socket.close(1008);return;
       }
       const now=Date.now();

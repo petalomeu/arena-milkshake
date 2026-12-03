@@ -5,7 +5,7 @@ body:has(#selection:not([hidden])) main{padding-block:clamp(9px,2dvh,20px)}
 body:has(#selection:not([hidden])) header{margin-bottom:9px}
 body:has(#selection:not([hidden])) .connection-bar{margin-bottom:10px;padding-block:7px}
 body:has(#selection:not([hidden])) #room-status{margin:4px 0}
-.match-menu{display:flex;gap:.8rem;align-items:end;flex-wrap:wrap;padding:12px;background:#171725;border:1px solid var(--selection-border);border-radius:10px;margin:12px 0 0}
+.match-menu{display:flex;gap:.8rem;align-items:end;flex-wrap:wrap;padding:12px;background:#171725;border:1px solid var(--selection-border);border-radius:10px;margin:0 0 12px}
 .match-modes{display:flex;gap:6px;flex:1 1 auto}
 .match-menu label{display:grid;gap:4px;color:#e6d8ea;font-size:.84rem}
 .match-menu select{padding:.53rem .65rem;background:#222134;color:#fff;border:1px solid #645873;border-radius:5px}
@@ -27,7 +27,7 @@ body:has(#selection:not([hidden])) #room-status{margin:4px 0}
 .stage-card span{margin:0}
 .combat-settings{margin:8px 0}
 @media(min-width:1101px){
-  .champion-preview{height:clamp(148px,27dvh,250px);min-height:0}
+  .champion-preview{min-height:clamp(148px,24dvh,220px)}
   .champion-preview img{height:clamp(128px,22dvh,222px)}
   .fighter-cards{grid-template-columns:repeat(8,minmax(0,1fr))}
 }
@@ -40,3 +40,11 @@ body:has(#selection:not([hidden])) #room-status{margin:4px 0}
   .match-menu{padding:8px;margin-top:8px}
   .stage-feature{height:clamp(85px,20dvh,160px)}.stage-card img{height:46px}
 }
+
+.champion-preview p{display:flex;flex-wrap:wrap;align-items:start;gap:6px}
+.champion-identity{flex-basis:100%;color:var(--signature);font-size:12px;line-height:1.35}
+.champion-preview .passive-name{flex-basis:100%;box-sizing:border-box}
+.tag-slots{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0 0 10px}
+.tag-slots[hidden]{display:none}
+.tag-slots button{min-width:0;line-height:1.2;text-align:left}
+.tag-slots button[aria-pressed=true]{border-color:var(--player);box-shadow:inset 0 -2px var(--player);color:#fff}

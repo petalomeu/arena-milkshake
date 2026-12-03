@@ -3,10 +3,10 @@
 const combat2 = (() => {
   const tick = 1/60;
   const energy = {max:100,reserve:30,recharge:10,hit:8,blocked:4,escape:30,specialCosts:[0,45,65,0]};
-  const actions = ['left','right','jump','crouch','guard','punch1','punch2','punch3','kick1','kick2','kick3','special1','special2'];
-  const actionLabels = ['Esquerda','Direita','Pular','Agachar','Defesa dedicada','Soco fraco','Soco médio','Soco forte','Chute fraco','Chute médio','Chute forte','Especial 1','Especial 2'];
-  const standard = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftRight','KeyQ','KeyW','KeyE','KeyA','KeyS','KeyD','KeyF','KeyG'];
-  const localSecond = ['KeyJ','KeyL','KeyI','KeyK','KeyO','Digit7','Digit8','Digit9','KeyU','KeyH','KeyN','KeyP','KeyM'];
+  const actions = ['left','right','jump','crouch','guard','punch1','punch2','punch3','kick1','kick2','kick3','special1','special2','tag'];
+  const actionLabels = ['Esquerda','Direita','Pular','Agachar','Defesa dedicada','Soco fraco','Soco médio','Soco forte','Chute fraco','Chute médio','Chute forte','Especial 1','Especial 2','Trocar campeão'];
+  const standard = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftRight','KeyQ','KeyW','KeyE','KeyA','KeyS','KeyD','KeyF','KeyG','KeyT'];
+  const localSecond = ['KeyJ','KeyL','KeyI','KeyK','KeyO','Digit7','Digit8','Digit9','KeyU','KeyH','KeyN','KeyP','KeyM','KeyY'];
   const definitions = {
     punch1:{label:'SOCO FRACO',damage:4,start:4,active:3,recover:8,reach:62,center:96,height:33,stun:10,block:5,push:94,level:1},
     punch2:{label:'SOCO MÉDIO',damage:8,start:7,active:4,recover:13,reach:78,center:98,height:36,stun:15,block:8,push:135,level:2},
@@ -43,6 +43,7 @@ const combat2 = (() => {
     15:{punch1:132,punch2:132,punch3:126}
   };
   const heldCodes = new Map();
+  const localInput=createInputMixer(route);
   let hostTick=0, accumulated=0, mode=false, menu=false;
   let remaps={};
   try {remaps=JSON.parse(localStorage.getItem('ure-combat-bindings') || '{}') || {};}catch {}
@@ -53,7 +54,7 @@ const combat2 = (() => {
       emergencyUsed:false,specialStun:0,repetition:null};
   }
   function attach() {
-    hostTick=0; accumulated=0; heldCodes.clear(); menu=false;
+    hostTick=0; accumulated=0; heldCodes.clear(); localInput.clear(); menu=false;
     fighters.forEach(a=>{a.v2=state();a.guardEnergy=energy.reserve;});
   }
   function awardContact(actor,blocked,repeated=false){
@@ -81,6 +82,7 @@ const combat2 = (() => {
       const names=champion ? specials[champion.kind] : ['Especial 1','Especial 2'];
       element.textContent='P'+(player+1)+' · '+map.slice(0,4).join(' ')+' mover/pular/agachar · '+map.slice(5,8).join('/')+' socos · '+map.slice(8,11).join('/')+' chutes · '+map[3]+' + '+map[10]+' rasteira · Dash + '+map[7]+'/'+map[10]+' desarme · '+map[11]+' '+names[0]+' · '+map[12]+' '+names[1]+' · Esc menu';
       element.textContent+=' · '+map[4]+' + '+map[2]+' saída de canto';
+      if(tagTeam.enabled)element.textContent+=' · '+map[13]+' trocar campeão';
       return element;
     }));
   }
@@ -115,9 +117,11 @@ const combat2 = (() => {
     const p=profile(a), move=definitions[name];
     const fastMedium=a.kind===10 && name==='punch2' ? 1 : 0;
     const quickLight=(a.kind===11 || a.kind===5) && move.level===1 ? 1 : 0;
+    const style=championStyles[a.kind];
+    const windupBias=name.startsWith('punch') ? style.punch : style.kick;
     const windup=[2,2,3][move.level-1];
     const settle=[4,5,7][move.level-1];
-    return {startup:Math.max(3,move.start+windup-fastMedium-quickLight-(chaining ? 2 : 0)-(a.baby>0 ? 2 : 0)),
+    return {startup:Math.max(3,move.start+windup+windupBias-fastMedium-quickLight-(chaining ? 2 : 0)-(a.baby>0 ? 2 : 0)),
       recovery:Math.max(5,Math.round((move.recover+settle)*p.recovery*(a.baby>0 ? .72 : 1)))+(repeated ? 4 : 0)};
   }
   function begin(a,b,name,air=false,dashStrike=false,inputSeq=online?.handlingInput || 0){
@@ -236,6 +240,7 @@ const combat2 = (() => {
   }
   function input(player,action,down){
     if(!actions.includes(action) || phase!=='fight')return;
+    if(action==='tag'){if(down)tagTeam.swap(player);return;}
     const a=fighters[player],b=fighters[1-player],v=a.v2;
     if(!v)return;
     const physical=a.keys[keyByAction[action]];
@@ -259,10 +264,17 @@ const combat2 = (() => {
     }else if(definitions[action])basic(a,b,action);
   }
   function release(){
-    for(const {player,action} of heldCodes.values())route(player,action,false);
+    localInput.release();
     heldCodes.clear();
   }
+  function setPaused(next){
+    if(next){release();classicInput.release();}
+    menu=next;
+    document.querySelector('#combat-pause').hidden=!menu;
+    if(!menu)canvas.focus({preventScroll:true});
+  }
   function route(player,action,down){
+    if(action==='tag' && (!tagTeam.enabled || !down))return;
     if(online?.role==='guest'){
       const a=online.visual;
       if(!a?.v2)return;
@@ -287,14 +299,12 @@ const combat2 = (() => {
   function keyboard(event,down){
     if(event.code==='Escape' && down && !event.repeat && !event.target?.matches?.('input,select,textarea,[contenteditable]')){
       event.preventDefault();
-      release();menu=!menu;
-      document.querySelector('#combat-pause').hidden=!menu;
-      if(!menu)canvas.focus({preventScroll:true});
+      setPaused(!menu);
       return;
     }
     const existing=heldCodes.get(event.code);
     if(!down && existing){
-      event.preventDefault();heldCodes.delete(event.code);route(existing.player,existing.action,false);return;
+      event.preventDefault();heldCodes.delete(event.code);localInput.set(existing.player,existing.action,false,event.code);return;
     }
     if(!down || event.target?.matches?.('input,select,textarea,[contenteditable]') || event.altKey || event.ctrlKey || event.metaKey)return;
     const players=online ? [online.role==='guest' ? 1 : 0] : cpu.active ? [0] : [0,1];
@@ -304,7 +314,11 @@ const combat2 = (() => {
     if(menu || event.repeat || existing)return;
     const action=actions[slotMap(player).indexOf(event.code)];
     heldCodes.set(event.code,{player,action});
-    route(player,action,true);
+    localInput.set(player,action,true,event.code);
+  }
+  function padInput(player,action,down){
+    if(phase!=='fight' || down && menu)return;
+    localInput.set(player,action,down,'pad');
   }
   function move(a,b,pressed,dt){
     const v=a.v2,p=profile(a);
@@ -402,6 +416,7 @@ const combat2 = (() => {
     for(const {actor,target,attack,blocked} of contacts){
       const data=definitions[attack.name];
       if(blocked){
+        emitCombatFX('block',actor,target,data.level,0,attack.name.startsWith('punch') ? 'punch' : 'kick');
         if(actor.v2.repetition?.name!==attack.name)actor.v2.repetition={name:attack.name,count:1,ticks:60-attack.age};
         const cost=[7,11,16][data.level-1];
         target.guardEnergy=Math.max(0,target.guardEnergy-cost);target.guardDelay=1;
@@ -431,7 +446,7 @@ const combat2 = (() => {
       if(attack.dashStrike){
         const disarmed=target.kind===10 && target.printedTier>=0;
         if(disarmed)target.printedTier=-1;
-        effects.push({kind:'dash-impact',owner:actor.i,x:target.x-actor.face*20,y:target.y-92,
+        effects.push({kind:'dash-impact',owner:actor.i,champion:actor.kind,x:target.x-actor.face*20,y:target.y-92,
           face:actor.face,disarmed,time:0});
       }
       if((data.low || attack.name==='kick3' && [2,9,14].includes(actor.kind)) && target.hp && !furtivaArmored(target)){
@@ -445,6 +460,9 @@ const combat2 = (() => {
       if(cannotAct(actor)){interrupt(actor);continue;}
       attack.age++;
       const data=definitions[attack.name];
+      if(!attack.used && attack.age===attack.startup+data.active){
+        emitCombatFX('whiff',actor,null,data.level,0,attack.name.startsWith('punch') ? 'punch' : 'kick');
+      }
       const next=v.buffer && v.buffer.until>=hostTick ? v.buffer.name : '';
       if(next && ladder(actor,next) && attack.age>=attack.startup+data.active){
         begin(actor,fighters[1-actor.i],next,false,false,v.buffer.inputSeq);
@@ -551,10 +569,11 @@ const combat2 = (() => {
       field.value='';note.textContent='Teclas originais restauradas.';
     };
     document.querySelector('#combat-resume').onclick=()=>{
-      menu=false;document.querySelector('#combat-pause').hidden=true;canvas.focus({preventScroll:true});
+      setPaused(false);
     };
   }
   mount();
-  return {active,selected,start,attach,advance,keyboard,release,input,holdsGuard,defending,basic,move,afterMomentum,timers,
-    resolve,box,pose,drawDebug,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact};
+  return {active,selected,start,attach,state,advance,keyboard,release,input,holdsGuard,defending,basic,move,afterMomentum,timers,
+    resolve,box,pose,drawDebug,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact,
+    padInput,setPaused,isPaused:()=>menu};
 })();

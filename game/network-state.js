@@ -50,10 +50,12 @@ const ArenaWire=(()=>{
   }
   function stringify(message){
     if(message.type!=='state')return JSON.stringify(message);
-    return JSON.stringify({type:'state',wire:[1,message.round,message.snapshotSeq,message.ack,
+    const wire=[1,message.round,message.snapshotSeq,message.ack,
       rounded(message.time),phases.indexOf(message.phase),message.banner,rounded(message.countdown),rounded(message.fightCue),
       message.reaction,message.embrace?rounded(message.embrace):null,message.keys,
-      message.fighters.map(packActor),rounded(message.effects)]});
+      message.fighters.map(packActor),rounded(message.effects)];
+    if(message.tag)wire.push(message.tag.map(({kind,hp,cooldown})=>[kind,hp,rounded(cooldown)]));
+    return JSON.stringify({type:'state',wire});
   }
   function parse(text){
     return unpack(JSON.parse(text));
@@ -63,7 +65,8 @@ const ArenaWire=(()=>{
     const w=message.wire;
     if(w[0]!==1 || !Array.isArray(w[12]) || w[12].length!==2)throw Error('Invalid state version');
     return {type:'state',compact:true,round:w[1],snapshotSeq:w[2],ack:w[3],time:w[4],phase:phases[w[5]],banner:w[6],
-      countdown:w[7],fightCue:w[8],reaction:w[9],embrace:w[10],keys:w[11],fighters:w[12].map(unpackActor),effects:w[13]};
+      countdown:w[7],fightCue:w[8],reaction:w[9],embrace:w[10],keys:w[11],fighters:w[12].map(unpackActor),effects:w[13],
+      ...(w[14] && {tag:w[14].map(([kind,hp,cooldown])=>({kind,hp,cooldown}))})};
   }
   return {stringify,parse,unpack};
 })();
