@@ -3,7 +3,7 @@
 const arenaFX = (()=>{
   const presets={low:{cap:72,burst:6,trail:1},medium:{cap:180,burst:12,trail:2},high:{cap:360,burst:20,trail:3},ultra:{cap:640,burst:30,trail:4}};
   const kinds=['spark','dust','ring','heart','crystal','bolt','smoke','coin','wave','cross','ember','drop','star','pixel','grid','quake','shadow','ribbon'];
-  const types=new Set(['hit','counter','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard']);
+  const types=new Set(['hit','counter','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard','windup','swing','settle','combo']);
   const contacts=new Set(['hit','counter','block','whiff','finish']);
   const personalities=new Set(['entry','victory','defeat','taunt','fatigue']);
   const pool=Array.from({length:640},()=>({}));
@@ -52,6 +52,9 @@ const arenaFX = (()=>{
           surface.beginPath();surface.ellipse(0,0,14,7,-.2,0,Math.PI*2);surface.stroke();
         }else if(shape==='crystal'){
           surface.beginPath();surface.moveTo(2,-13);surface.lineTo(9,-1);surface.lineTo(-2,13);surface.lineTo(-8,3);surface.closePath();surface.fill();
+        }else if(shape==='drop'){
+          surface.beginPath();surface.moveTo(0,-14);surface.bezierCurveTo(5,-7,10,-1,9,5);
+          surface.bezierCurveTo(7,15,-7,15,-9,5);surface.bezierCurveTo(-10,-1,-5,-7,0,-14);surface.fill();
         }else if(shape==='shadow'){
           surface.globalAlpha=.62;surface.beginPath();surface.ellipse(0,0,16,7,-.45,0,Math.PI*2);surface.fill();
         }else paintChampionParticle(surface,shape,radius);
@@ -85,7 +88,7 @@ const arenaFX = (()=>{
   function shapeFor(e,p){
     if(e.type==='block' || e.type==='guard')return p.guard;
     if(e.type==='step')return p.step;
-    if(e.type==='land')return p.weight>1.14 ? 'dust' : p.jump;
+    if(e.type==='land')return p.land;
     if(e.type==='dash' || e.type==='tag')return p.dash;
     if(e.type==='jump')return p.jump;
     return e.slot===2 ? p.specialB : e.slot===1 ? p.specialA : p[e.move];
@@ -130,6 +133,17 @@ const arenaFX = (()=>{
       if(e.type==='taunt')burst(e,p.punch,8,.7);
       return true;
     }
+    if(e.type==='windup' || e.type==='swing' || e.type==='settle'){
+      const swing=e.type==='swing';
+      if(swing || s.trail>1)burst(e,swing ? shape : p.accent,Math.max(2,Math.floor(s.burst*(swing ? .36 : .16))),swing ? .66 : .48);
+      return true;
+    }
+    if(e.type==='combo'){
+      burst(e,shape,s.burst,1.13);burst(e,p.accent,Math.floor(s.burst*.65),.75);ring(e,shape==='quake');
+      return true;
+    }
+    if(hit && s.trail>1)burst(e,p.accent,Math.floor(s.burst*(.18+e.intensity*.07)),.71);
+    if(['land','dash','jump','guard'].includes(e.type) && s.trail>1)burst(e,e.type==='land' ? 'dust' : p.accent,Math.floor(s.burst*.27),.68);
     const mult=e.type==='step' ? .25 : ['jump','guard','whiff'].includes(e.type) ? .42 : e.type==='cast' ? .82 : 1;
     burst(e,shape,Math.floor(s.burst*mult*(.52+e.intensity*.24)),e.type==='step' ? .62 : 1);
     if(['hit','counter','block','finish','tag','land','cast'].includes(e.type))ring(e,e.type==='land' || shape==='quake');
@@ -163,6 +177,24 @@ const arenaFX = (()=>{
     for(const ghost of ghosts)ghost.life-=dt;
   }
   function actorEvent(type,a,x=a.x,y=a.y,intensity=1){return {type,kind:a.kind,x,y,intensity,face:a.face,player:a.i};}
+  function observeAttack(a,state,definitions){
+    const attack=a.v2?.attack,data=definitions?.[attack?.name];
+    if(!data){state.attackId=null;return;}
+    if(state.attackId!==attack.id || state.attackName!==attack.name){
+      state.attackId=attack.id;state.attackName=attack.name;state.attackStage=-1;
+    }
+    const relative=attack.age-attack.startup;
+    const stage=relative < -4 ? -1 : relative<0 ? 0 : relative<data.active ? 1 : relative<data.active+4 ? 2 : 3;
+    if(stage<0 || stage<=state.attackStage)return;
+    state.attackStage=stage;
+    if(stage>2)return;
+    const kick=attack.name.startsWith('kick') || data.low;
+    const event={...actorEvent(stage===0 ? 'windup' : stage===1 ? 'swing' : 'settle',
+      a,a.x+a.face*(stage===0 ? 18 : data.reach*.65),a.y-(data.low ? 24 : kick ? 70 : 103),data.level),
+      move:kick ? 'kick' : 'punch'};
+    emit(event);
+    if(stage===1 && attack.signature)emit({...event,type:'combo'});
+  }
   function observe(actors,phase,ground,options={}){
     if(!phases.includes(phase))return;
     if(phase==='countdown' && previousPhase!=='countdown'){
@@ -180,12 +212,13 @@ const arenaFX = (()=>{
     if(phase!=='fight')return;
     for(const a of actors){
       const state=observers[a.i],style=characterFXProfiles[a.kind];
-      if(state.kind!==a.kind || state.warp!==a.warp){Object.assign(state,{kind:a.kind,warp:a.warp,x:a.x,y:a.y,step:clock,ghost:clock,fatigue:false,guard:false,sprint:false});}
+      if(state.kind!==a.kind || state.warp!==a.warp){Object.assign(state,{kind:a.kind,warp:a.warp,x:a.x,y:a.y,step:clock,ghost:clock,fatigue:false,guard:false,sprint:false,attackId:null,attackName:null,jumps:0});}
       const moving=Math.abs(a.x-state.x)>.35;
-      const sprint=a.v2?.dash || a.charge || a.v2?.escape;
+      const sprint=a.v2?.dash || a.charge || a.v2?.escape || a.v2?.attack?.signature && a.v2.move;
       const guarding=Boolean(options.guarding?.[a.i]);
       if(a.hp){
-        if(a.y<ground-2 && state.y>=ground-2 && a.vy<0)emit(actorEvent('jump',a,a.x,a.y));
+        observeAttack(a,state,options.moves);
+        if(a.vy<0 && (a.y<ground-2 && state.y>=ground-2 || a.v2?.jumps===2 && state.jumps!==2))emit(actorEvent('jump',a,a.x,a.y,a.v2?.jumps===2 ? 2 : 1));
         if(a.y>=ground-1 && state.y<ground-5)emit(actorEvent('land',a,a.x,ground,2));
         if(guarding && !state.guard)emit(actorEvent('guard',a,a.x+a.face*24,a.y-69));
         if(a.hp<23 && !state.fatigue){emit(actorEvent('fatigue',a));state.fatigue=true;}
@@ -201,7 +234,7 @@ const arenaFX = (()=>{
           }
         }
       }
-      Object.assign(state,{x:a.x,y:a.y,sprint,guard:guarding});
+      Object.assign(state,{x:a.x,y:a.y,sprint,guard:guarding,jumps:a.v2?.jumps});
     }
   }
   function poses(actors){
@@ -287,7 +320,7 @@ const arenaFX = (()=>{
     if(age<-3 || age>data.active+Math.min(6,attack.recovery))return;
     const kick=attack.name.startsWith('kick') || data.low;
     const p=characterFXProfiles[a.kind],t=limit((age+3)/(data.active+8),0,1);
-    const size=(data.reach*.55+13)*p.weight,fade=age<0 ? .24 : .62*(1-t);
+    const size=(data.reach*.55+13)*p.weight*(attack.signature ? 1.26 : 1),fade=age<0 ? .24 : .62*(1-t);
     ctx.save();ctx.translate(a.x,a.y-(data.low ? 21 : kick ? 72 : 107));ctx.scale(a.face,1);
     ctx.globalAlpha=fade;
     ctx.lineCap='round';

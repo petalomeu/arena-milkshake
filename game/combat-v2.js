@@ -34,8 +34,11 @@ const combat2 = (() => {
     [225,1810,1930,546,10,496,414,.67,30,131,1.09,1.03,1.09],
     [202,1580,1800,504,10,478,388,.63,35,139,1.03,1.12,1.12],
     [260,2460,2490,632,10,533,464,.87,24,109,.92,.90,.89]
-  ].map(([walk,accel,brake,dash,dashLength,jumpHeight,airJump,air,width,height,range,force,recovery]) =>
-    ({walk,accel,brake,dash,dashLength,jumpHeight,airJump,air,width,height,range,force,recovery}));
+  ].map(([walk,accel,brake,dash,dashLength,jumpHeight,airJump,air,width,height,range,force,recovery],kind) => {
+    const mobility=championCombatStyles[kind];
+    return {walk:walk*mobility.walk,accel:accel*mobility.accel,brake:brake*mobility.accel,
+      dash:dash*mobility.dash,dashLength,jumpHeight,airJump,air:Math.min(1.10,air*mobility.air),width,height,range,force,recovery};
+  });
   const keyByAction = {left:0,right:1,jump:2,guard:3};
   const activePoseHeight={
     0:{punch1:132,punch2:135,punch3:130,kick1:58,kick2:109,kick3:142},
@@ -83,6 +86,7 @@ const combat2 = (() => {
       element.textContent='P'+(player+1)+' · '+map.slice(0,4).join(' ')+' mover/pular/agachar · '+map.slice(5,8).join('/')+' socos · '+map.slice(8,11).join('/')+' chutes · '+map[3]+' + '+map[10]+' rasteira · Dash + '+map[7]+'/'+map[10]+' desarme · '+map[11]+' '+names[0]+' · '+map[12]+' '+names[1]+' · Esc menu';
       element.textContent+=' · '+map[4]+' + '+map[2]+' saída de canto';
       if(tagTeam.enabled)element.textContent+=' · '+map[13]+' trocar campeão';
+      if(champion)element.textContent+=' · '+championCombatStyles[champion.kind].name+': '+map[10]+' → frente → '+map[5];
       return element;
     }));
   }
@@ -100,10 +104,7 @@ const combat2 = (() => {
     }
   }
   function cannotAct(a){return !a.hp || a.stun>0 || a.guardBreak>0 || a.frozen>0 || a.tumble>0 || a.snare>0 || a.asleep>0 || a.sleepRecovery>0 || a.bedWalk>0 || a.v2.block>0;}
-  function holdsGuard(a,pressed=keys,b=fighters[1-a.i]){
-    const face=Math.sign(b.x-a.x)||a.face;
-    return pressed.has(a.keys[3]) || pressed.has(a.keys[face>0 ? 0 : 1]);
-  }
+  function holdsGuard(a,pressed=keys){return pressed.has(a.keys[3]);}
   function defending(a,pressed=keys){
     return a.y===ground && a.guardEnergy>0 && !a.guardNeedsRelease &&
       (!cannotAct(a) || a.v2.block>0 && !a.stun && !a.guardBreak && !a.frozen && !a.tumble && !a.snare) &&
@@ -124,26 +125,38 @@ const combat2 = (() => {
     return {startup:Math.max(3,move.start+windup+windupBias-fastMedium-quickLight-(chaining ? 2 : 0)-(a.baby>0 ? 2 : 0)),
       recovery:Math.max(5,Math.round((move.recover+settle)*p.recovery*(a.baby>0 ? .72 : 1)))+(repeated ? 4 : 0)};
   }
-  function begin(a,b,name,air=false,dashStrike=false,inputSeq=online?.handlingInput || 0){
+  function begin(a,b,name,air=false,dashStrike=false,inputSeq=online?.handlingInput || 0,signature=false){
     const move=definitions[name];
-    const chaining=ladder(a,name);
+    const chaining=signature || ladder(a,name);
     const last=a.v2.repetition;
     const repeated=last?.name===name && last.count>=2;
     if(!last || last.name===name)a.v2.repetition={name,count:last ? last.count+1 : 1,ticks:60};
     const {startup,recovery}=timings(a,name,chaining,repeated);
     if(!chaining){a.v2.chain=0;a.v2.chainClock=0;}
     a.netActionId=(a.netActionId || 0)+1;a.netActionInput=inputSeq;
-    a.v2.attack={name,age:0,startup,recovery,used:false,hit:false,air,dashStrike,repeated,id:a.netActionId,inputSeq};
+    a.v2.attack={name,age:0,startup,recovery,used:false,hit:false,air,dashStrike,repeated,id:a.netActionId,inputSeq,
+      ...(signature && {signature:true})};
     a.v2.buffer=null;
     a.v2.move=0;
     a.v2.dashCombo=0;
     a.face=Math.sign(b.x-a.x)||a.face;
     if(a.kind===9)a.orsiStood=true;
-    a.label=move.label;
+    a.label=signature ? championCombatStyles[a.kind].name.toUpperCase() : move.label;
     a.action=a.actionDuration=(startup+move.active+recovery)*tick;
     const power=['light','mid','heavy'][move.level-1];
     combatCue((name.startsWith('punch') ? 'punch_' : 'kick_')+power);
     if(move.level>=2)combatCue('effort_'+(a.kind===7 ? 'female' : a.kind===2 || a.kind===14 || a.kind===9 && a.ascended ? 'deep' : 'male'));
+  }
+  function signatureOpener(attack){
+    return attack?.name==='kick3' && !attack.air && !attack.dashStrike && !attack.signature &&
+      attack.age<=attack.startup+definitions.kick3.active+10;
+  }
+  function signatureFollowUp(a,b,attack){
+    if(!attack.hit || !attack.command || a.y!==ground || !b.hp || b.v2.escape ||
+        (b.x-a.x)*a.face<=0 || Math.abs(b.x-a.x)>220)return false;
+    const finisher=championCombatStyles[a.kind].finisher;
+    begin(a,b,finisher,false,false,attack.command.inputSeq,true);
+    return true;
   }
   function basic(a,b,name,inputSeq=online?.handlingInput || 0){
     const v=a.v2;
@@ -163,6 +176,10 @@ const combat2 = (() => {
     name=moveFromStance(a,name,a.v2.crouch);
     const running=a.v2.attack;
     if(running){
+      if(name==='punch1' && signatureOpener(running) && running.forward){
+        running.command={inputSeq};
+        return;
+      }
       if(ladder(a,name) && running.age>=running.startup+definitions[running.name].active){begin(a,b,name,false,false,inputSeq);return;}
       const remaining=running.startup+definitions[running.name].active+running.recovery-running.age;
       if(remaining<=7 || definitions[name].level===definitions[running.name].level+1 && running.age>=running.startup-3){
@@ -214,7 +231,7 @@ const combat2 = (() => {
     const busy=v.dash || v.attack || a.action || a.recovery;
     const emergency=a.guardEnergy<energy.escape;
     if(emergency){
-      if(v.emergencyUsed || !holdsGuard(a,keys,b) || v.specialStun>0 || (busy && !a.stun))return false;
+      if(v.emergencyUsed || !holdsGuard(a,keys) || v.specialStun>0 || (busy && !a.stun))return false;
     }else if(v.escapeWait || busy || a.stun || a.guardNeedsRelease || !(v.block>0 || defending(a)))return false;
 
     const destination=cornerLanding(a,b,direction);
@@ -256,6 +273,8 @@ const combat2 = (() => {
     }
     if(!down)return;
     if(action==='left' || action==='right'){
+      const direction=action==='left' ? -1 : 1;
+      if(signatureOpener(v.attack) && direction===a.face)v.attack.forward=true;
       const lastTap=action==='left' ? 'lastLeft' : 'lastRight';
       if(hostTick-v[lastTap]<=13){dashNow(a,action==='left' ? -1 : 1);v[lastTap]=-99;}
       else v[lastTap]=hostTick;
@@ -331,6 +350,13 @@ const combat2 = (() => {
     }
     if(v.dash>0){
       a.x+=v.direction*p.dash*(v.direction===a.face ? 1 : .88)*dt;
+      return;
+    }
+    if(v.attack?.signature && !v.attack.used && v.attack.age<v.attack.startup+definitions[v.attack.name].active){
+      const gap=(b.x-a.x)*a.face;
+      const stride=Math.min(p.dash*1.26,Math.max(0,gap-62)/dt)*(a.slow>0 ? .60 : 1);
+      v.move=a.face*stride;
+      a.x+=v.move*dt;
       return;
     }
     if(!v.attack)a.face=Math.sign(b.x-a.x)||a.face;
@@ -434,7 +460,7 @@ const combat2 = (() => {
       const wasHit=target.hp;
       const p=profile(actor);
       const force=p.force*(actor.ascended ? 1.28 : actor.baby>0 ? 1.13 : 1)*(actor.kind===14 && attack.name==='punch3' ? 1.12 : 1);
-      const comboScale=Math.max(.60,1-actor.v2.chain*.16);
+      const comboScale=attack.signature ? .68 : Math.max(.60,1-actor.v2.chain*.16);
       const power=['light','mid','heavy'][data.level-1];
       const contact=(attack.name.startsWith('punch') ? 'punch_' : 'kick_')+power;
       attack.hit=hit(actor,target,data.damage*comboScale*p.force,
@@ -463,6 +489,8 @@ const combat2 = (() => {
       if(!attack.used && attack.age===attack.startup+data.active){
         emitCombatFX('whiff',actor,null,data.level,0,attack.name.startsWith('punch') ? 'punch' : 'kick');
       }
+      if(signatureOpener(attack) && attack.age>=attack.startup+data.active &&
+          signatureFollowUp(actor,fighters[1-actor.i],attack))continue;
       const next=v.buffer && v.buffer.until>=hostTick ? v.buffer.name : '';
       if(next && ladder(actor,next) && attack.age>=attack.startup+data.active){
         begin(actor,fighters[1-actor.i],next,false,false,v.buffer.inputSeq);

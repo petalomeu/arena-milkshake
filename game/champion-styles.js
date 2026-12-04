@@ -21,6 +21,26 @@ const championStyles = [
 ].map(([title, description, color, accent, shape, stride, impact, special, punch, kick]) =>
   ({title, description, color, accent, shape, stride, impact, special, punch, kick}));
 
+// Order follows the roster. Mobility scales walk, acceleration, dash speed and air control.
+const championCombatStyles = [
+  ['Eco do Berrante','punch3',1.06,1.11,1.06,1.01],
+  ['Granizado de Morango','kick2',1.14,1.18,1.10,1.15],
+  ['Corte de Giro','punch2',1.12,1.24,1.29,1.08],
+  ['Quebra da Onda','kick3',1.16,1.14,1.14,1.20],
+  ['Resposta Imediata','punch1',1.13,1.16,1.11,1.11],
+  ['Surpresa por Trás','kick1',1.19,1.24,1.17,1.17],
+  ['Brasa Estalada','punch3',1.09,1.13,1.08,1.06],
+  ['Reação em Cadeia','kick2',1.15,1.19,1.13,1.18],
+  ['Despertar Súbito','punch1',1.08,1.13,1.09,1.11],
+  ['Ordem na Fila','punch3',1.07,1.14,1.10,1.05],
+  ['Impressão Dupla','punch2',1.14,1.17,1.12,1.12],
+  ['Passo da Alegria','kick1',1.15,1.20,1.12,1.15],
+  ['Sinal Cruzado','punch2',1.12,1.14,1.14,1.12],
+  ['Troco de Pimenta','punch2',1.14,1.20,1.14,1.12],
+  ['Café no Chão','kick2',1.09,1.15,1.12,1.05],
+  ['Rastro do Judoca','kick1',1.20,1.25,1.19,1.20]
+].map(([name,finisher,walk,accel,dash,air])=>({name,finisher,walk,accel,dash,air}));
+
 function paintChampionBurst(ctx, style, progress, size, face, count, slot = 0) {
   const primary = slot === 2 ? style.accent : style.color;
   const secondary = slot === 2 ? style.color : style.accent;

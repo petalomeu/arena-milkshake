@@ -1249,8 +1249,8 @@ function startFight() {
   document.querySelector('#fx-taunt-p2').hidden=Boolean(online || cpu.active);
   reset(true);
   if(typeof combat2!=='undefined')combat2.renderControls();
-  if(tagTeam.enabled)document.querySelector('#guard-tip').textContent='Troque no chão, fora de golpes e atordoamentos. A reserva mantém vida e energia. A troca recarrega em 5 s e a reserva entra automaticamente no nocaute.';
-  else if(usesCombat2())document.querySelector('#guard-tip').textContent='A defesa só gasta energia ao bloquear um golpe · Acerto +8 / bloqueado +4 · Para trás defende socos e altos · Agache e segure para trás contra chutes e baixos · Na borda, defesa + pulo custa 30, com uma saída de emergência por round se faltar energia.';
+  if(tagTeam.enabled)document.querySelector('#guard-tip').textContent='Troque no chão, fora de golpes e atordoamentos. A reserva mantém vida e energia. A troca recarrega em 5 s. Use a defesa dedicada. Chute forte → frente → soco fraco ativa o combo.';
+  else if(usesCombat2())document.querySelector('#guard-tip').textContent='A defesa só gasta energia ao bloquear um golpe · Acerto +8 / bloqueado +4 · Use a defesa dedicada. Agache + defenda contra baixos. Defesa + pulo escapa do canto. Chute forte → frente → soco fraco ativa o combo após o acerto.';
   else document.querySelector('#guard-tip').textContent='Segure a defesa e use as teclas de movimento para andar protegido. Segurar e bloquear golpes consome energia. Solte para recuperar.';
   if (online) {
     online.simulatedAt = performance.now();
@@ -3658,7 +3658,7 @@ function frame(now) {
   const teamHP=fighters.map((actor,i)=>actor.hp+(bench?.[i].hp ?? 0));
   const winner=teamHP[0]===teamHP[1] ? null : Number(teamHP[1]>teamHP[0]);
   fx?.tick(Math.min(.12,frameElapsed),frameElapsed);
-  fx?.observe(actors,phase,ground,{winner,guarding:actors.map((actor,i)=>isDefending(actor,i===1 && online?.role==='guest' ? online.localKeys : keys)),
+  fx?.observe(actors,phase,ground,{winner,moves:combat2.definitions,guarding:actors.map((actor,i)=>isDefending(actor,i===1 && online?.role==='guest' ? online.localKeys : keys)),
     sprite:a=>{const frames=sprites[a.kind][a.action ? 'punch' : 'run'];return frames?.[Math.floor(now/74)%frames.length];}});
   ctx.save();
   fx?.camera(ctx);
@@ -4040,7 +4040,7 @@ function predictGuestMotion(a,action,down,seq){
 
 function guestBasicPose(move,preview){
   if(!move)return null;
-  const id=move.inputSeq?'input:'+move.inputSeq:'action:'+move.id;
+  const id=move.inputSeq && !move.signature?'input:'+move.inputSeq:'action:'+move.id;
   const now=performance.now();
   const cache=online.visualAttacks;
   let timeline=cache.get(id);
@@ -4086,10 +4086,11 @@ function advanceGuestVisual(dt) {
     }else{
       const p=combat2.profiles[confirmed.kind];
       const direction=Number(pressed.has(confirmed.keys[1]))-Number(pressed.has(confirmed.keys[0]));
+      const guarding=pressed.has(confirmed.keys[3]);
       const walking=!(confirmed.action || preview || confirmed.v2.dash || confirmed.v2.escape || confirmed.charge || confirmed.v2.crouch || confirmed.asleep);
       const lead=Math.min(.12,(online.lead ?? .04)+(performance.now()-(online.stateReceivedAt || performance.now()))/1000);
       const motion=online.motionPreview;
-      let desired=confirmed.x+(walking ? direction*Math.min(45,p.walk*lead) : confirmed.v2.dash ? confirmed.v2.direction*p.dash*lead : 0);
+      let desired=confirmed.x+(walking ? direction*Math.min(45,p.walk*lead*(guarding ? .44 : 1)) : confirmed.v2.dash ? confirmed.v2.direction*p.dash*lead : confirmed.v2.attack?.signature ? confirmed.v2.move*lead : 0);
       let desiredY=confirmed.y<ground?Math.min(ground,confirmed.y+confirmed.vy*lead+650*lead*lead):ground;
       if(motion?.kind==='jump'){
         const t=(performance.now()-motion.startedAt)/1000;

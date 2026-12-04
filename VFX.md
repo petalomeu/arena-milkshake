@@ -9,6 +9,25 @@
 | Áudio | `combat-audio.js` usa os recortes do banco gravado e as faixas de ambiente com Web Audio. O jogo mantém os clipes individuais, o sintetizador clássico e o barramento que respeita a surdez do Pedro. |
 | Multiplayer | O anfitrião simula e transmite estados independentes. `network-state.js` compacta cada snapshot. `peer-transport.js` negocia WebRTC e canais de estado e controle. `realtime.mjs` faz o encaminhamento WebSocket autenticado. O Worker e o SQLite cuidam do ciclo de vida das salas. |
 
+## Mobilidade, defesa e combos no Combate 2.0
+
+A direção oposta ao adversário agora serve para recuar a pé. A defesa dedicada continua funcionando com caminhada protegida, agachamento contra golpes baixos e saída de canto com pulo. A mobilidade usa os parâmetros de cada campeão. Maykim ganha mais aceleração no dash, Pupinho JR responde mais rápido no chão e no ar e DêDêw mantém o deslocamento mais pesado. O modo Clássico mantém suas regras.
+
+O comando de combo é **chute forte → toque para frente → soco fraco**. O comando deve ser feito durante o chute ou logo após a fase ativa. O chute precisa acertar em pé. O anfitrião confirma o golpe e inicia a continuação do campeão quando há espaço e alcance. A continuação avança com os limites da arena, usa as colisões e reações existentes e aplica 68% do dano-base do golpe escolhido, com a mesma energia por contato. Ela ainda pode errar, ser defendida ou ser interrompida. O comando também aparece abaixo da arena com o nome da técnica e as teclas do jogador.
+
+| Arquivo modificado | Alteração |
+| --- | --- |
+| `game/champion-styles.js` | Mobilidade, nome e finalizador dos 16 combos. |
+| `game/combat-v2.js` | Defesa dedicada, reconhecimento da sequência, continuação, colisão e dano autoritativos. |
+| `game/game.js` | Ajuda de combate, integração dos efeitos e previsão visual para convidados. |
+| `game/character-fx.js`, `game/arena-fx.js` | Perfis de movimento, complementos de impacto, partículas por fase do golpe, salto duplo e estela de combo. |
+| `game/arena-fx-audio.js` | Timbre das camadas de impacto por elemento do campeão e família do golpe. |
+| `game/index.html`, `game/fx-lab.html`, `game/fx-lab.js` | Comando visível no menu de controle e prévias isoladas de defesa e combo. |
+
+As continuações usam os quadros oficiais dos golpes e efeitos do perfil. Animações desenhadas especificamente para a transição entre os dois golpes, poses exclusivas de entrada e vitória e gravações de voz por campeão ainda dependem de novos assets.
+
+Nesta revisão, os testes cobriram os 16 finalizadores, o recuo nos dois lados, a defesa dedicada, os 256 pares para colisão corporal e o comando de combo confirmado após o impacto. O laboratório mostrou os dois golpes da sequência e respeitou os quatro tetos de partículas. O convidado executou o combo de DêDêw com os dois impactos sincronizados via WebSocket e WebRTC. Os resultados de desempenho anteriores seguem como referência do laboratório.
+
 ## Arquivos da evolução
 
 | Arquivo | Responsabilidade |

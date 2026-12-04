@@ -7,7 +7,7 @@ const stage=new Image();stage.src='stage-milkshake.webp';
 const poses=new Map();
 const select=document.querySelector('#lab-champion'),move=document.querySelector('#lab-move'),outcome=document.querySelector('#lab-outcome');
 const intensity=document.querySelector('#lab-intensity'),phase=document.querySelector('#lab-phase'),stats=document.querySelector('#lab-stats');
-const visualMoves=new Set(['dash','jump','taunt']);
+const visualMoves=new Set(['combo','guard','dash','jump','taunt']);
 let audio, run, previous, sampleAt, frames=0;
 characterFXProfiles.forEach((profile,kind)=>select.add(new Option(profile.name,String(kind))));
 mountArenaFXControls(document.querySelector('#fx-options'));
@@ -38,18 +38,34 @@ function updateLab(now){
   const actor=actors[0], opponent=actors[1];
   const event={kind:actor.kind,face:1,intensity:run.intensity,slot:run.slot,move:run.move==='kick' ? 'kick' : 'punch',player:0};
   if(run.move==='dash')actor.x=285+Math.min(1,time/.36)*208;
-  if(run.move==='jump')actor.y=392-Math.sin(Math.PI*Math.min(1,time/.57))*112;
+  if(run.move==='jump'){
+    actor.y=392-Math.sin(Math.PI*Math.min(1,time/.57))*112;
+    actor.vy=time<.285 ? -1 : 1;
+  }
+  if(run.move==='combo'){
+    const combo=championCombatStyles[actor.kind];
+    if(run.impact){
+      actor.x=310+Math.min(1,(time-run.contact)/.19)*64;
+      if(!run.follow && time>=run.contact+.21){
+        const follow={...event,x:opponent.x,y:opponent.y-88,move:combo.finisher.startsWith('kick') ? 'kick' : 'punch'};
+        arenaFX.emit({...follow,type:'hit',target:1});
+        run.follow=true;
+      }
+    }
+  }
   if(!run.casting && time>=.10 && run.slot){
     arenaFX.emit({...event,type:'cast',x:actor.x+24,y:actor.y-90});run.casting=true;
   }
   if(!run.impact && time>=run.contact){
-    const type=visualMoves.has(run.move) ? ({jump:'land',dash:'dash',taunt:'taunt'})[run.move] : run.outcome;
-    const location=visualMoves.has(run.move) || type==='whiff' ? actor : opponent;
-    arenaFX.emit({...event,type,x:location.x,y:location.y-(type==='land' ? 0 : 87),target:location===opponent ? 1 : null});
+    const type=visualMoves.has(run.move) ? ({jump:'land',dash:'dash',taunt:'taunt',guard:'guard',combo:'hit'})[run.move] : run.outcome;
+    const location=(visualMoves.has(run.move) && run.move!=='combo' || type==='whiff') ? actor : opponent;
+    if(run.move!=='jump')arenaFX.emit({...event,type,move:run.move==='combo' ? 'kick' : event.move,
+      x:location.x,y:location.y-87,target:location===opponent ? 1 : null});
     run.impact=true;
   }
   const label=time<.17 ? 'Preparação' : time<run.contact ? 'Execução' : time<run.contact+.13 ? 'Resposta' : time<.9 ? 'Recuperação' : 'Pronto';
-  if(phase.value!==label)phase.value=label;
+  const caption=run.move==='combo' && time<.95 ? championCombatStyles[actor.kind].name+' · '+label : label;
+  if(phase.value!==caption)phase.value=caption;
   if(time>2)run=null;
 }
 
@@ -65,17 +81,26 @@ function frame(now){
   ctx.fillStyle='#24152e';ctx.fillRect(-30,-30,1020,560);
   if(stage.complete && stage.naturalWidth)ctx.drawImage(stage,0,0,960,500);
   arenaFX.backdrop(ctx);
-  arenaFX.observe(actors,'fight',392,{sprite:a=>sprite(a.kind,'idle')});
+  if(!run || !['punch','kick','combo'].includes(run.move))arenaFX.observe(actors,'fight',392,{sprite:a=>sprite(a.kind,'idle')});
   arenaFX.afterimages(ctx);
   const displayed=arenaFX.poses(actors);
   const age=run ? (now-run.start)/1000 : 0;
   const action=run && age<.68 ? run.move==='dash' ? 'run-0' : run.move==='taunt' || run.move==='jump' ? 'idle' : run.slot ? `cast-${run.slot}a` : run.move : 'idle';
-  actorArt(displayed[0],action);
-  actorArt(displayed[1],run?.impact && age<.71 && ['hit','counter','finish'].includes(run.outcome) && !visualMoves.has(run.move) ? 'hurt' : 'idle');
-  if(run && ['punch','kick'].includes(run.move) && age<.49){
-    const name=run.move;
-    const demo={...displayed[0],v2:{attack:{name,age:Math.round(age*60),startup:15,recovery:12}}};
-    arenaFX.trace(ctx,demo,{[name]:{active:7,level:run.intensity,reach:105}});
+  const comboPose=run?.move==='combo' && age<.69
+    ? age<run.contact+.08 || championCombatStyles[displayed[0].kind].finisher.startsWith('kick') ? 'kick' : 'punch'
+    : null;
+  actorArt(displayed[0],comboPose || action);
+  const hit=run?.impact && age<.71 && (run.move==='combo' || !visualMoves.has(run.move) && ['hit','counter','finish'].includes(run.outcome));
+  actorArt(displayed[1],hit ? 'hurt' : 'idle');
+  if(run && (['punch','kick'].includes(run.move) || comboPose)){
+    const name=comboPose || run.move;
+    const finishing=run.move==='combo' && age>=run.contact+.08;
+    const demo={...displayed[0],v2:{attack:{name,id:finishing ? 2 : 1,
+      age:Math.round((age-(finishing ? run.contact+.08 : 0))*60),startup:finishing ? 7 : 15,
+      recovery:12,signature:finishing}}};
+    const moves={[name]:{active:7,level:run.intensity,reach:105}};
+    arenaFX.observe([demo],'fight',392,{moves});
+    arenaFX.trace(ctx,demo,moves);
   }
   arenaFX.particles(ctx);ctx.restore();
   arenaFX.screenEffects(ctx,canvas,displayed);
@@ -97,10 +122,11 @@ document.querySelector('#lab-controls').addEventListener('submit',event=>{
   if(Audio){audio ??= new Audio();void audio.resume().catch(()=>{});}
   actors[0].kind=Number(select.value);actors[0].x=310;actors[0].y=392;actors[0].warp++;
   actors[1].kind=actors[0].kind===1 ? 0 : 1;
-  actors[1].x=outcome.value==='whiff' ? 650 : 461;
+  actors[0].vy=0;
+  actors[1].x=!visualMoves.has(move.value) && outcome.value==='whiff' ? 650 : 461;
   arenaFX.clear();
   run={start:performance.now(),move:move.value,outcome:outcome.value,intensity:Number(intensity.value),
     slot:move.value==='special2' ? 2 : move.value==='special1' ? 1 : 0,contact:move.value==='jump' ? .57 : .32};
 });
-document.querySelector('#lab-clear').addEventListener('click',()=>{run=null;arenaFX.clear();phase.value='Pronto';actors[0].x=310;actors[0].y=392;actors[1].x=650;});
+document.querySelector('#lab-clear').addEventListener('click',()=>{run=null;arenaFX.clear();phase.value='Pronto';actors[0].x=310;actors[0].y=392;actors[0].vy=0;actors[1].x=650;});
 requestAnimationFrame(frame);

@@ -2,6 +2,10 @@
 
 // These short synthesized layers sit below the existing impact samples and voices.
 const arenaFXAudio = (()=>{
+  const timbre={
+    wave:[.81,.76],heart:[1.23,1.26],coin:[1.21,1.38],ember:[1.14,.89],drop:[.81,.91],
+    smoke:[.76,1.10],shadow:[.68,1.04],quake:[.62,.71],crystal:[1.35,1.21],bolt:[1.43,1.34]
+  };
   let context, noise, output, active=0, last=-1;
   function prepare(audio, destination) {
     if(audio===context)return;
@@ -26,9 +30,12 @@ const arenaFXAudio = (()=>{
     last=at;
     const {type,intensity,face}=event;
     const guard=type==='block', miss=type==='whiff', counter=type==='counter';
+    const profile=characterFXProfiles[event.kind];
+    const element=event.slot===2 ? profile?.specialB : event.slot===1 ? profile?.specialA : guard ? profile?.guard : profile?.[event.move];
+    const [brightness,pitchScale]=timbre[element] ?? [1,1];
     const duration=guard ? .115 : miss ? .13 : .10+intensity*.035;
     const gain=audio.createGain(), filter=audio.createBiquadFilter();
-    filter.type='bandpass';filter.frequency.value=guard ? 2550 : miss ? 1400 : counter ? 1900 : 1100;
+    filter.type='bandpass';filter.frequency.value=(guard ? 2550 : miss ? 1400 : counter ? 1900 : 1100)*brightness;
     filter.Q.value=guard ? 2.1 : .65;
     const hiss=audio.createBufferSource();hiss.buffer=noise;
     gain.gain.setValueAtTime(miss ? .021 : .029+intensity*.014,at);
@@ -39,7 +46,7 @@ const arenaFXAudio = (()=>{
     let body, bodyGain;
     if(!miss){
       body=audio.createOscillator();body.type=guard || counter ? 'triangle' : 'sine';
-      const pitch=guard ? 370 : counter ? 180 : 104-intensity*7;
+      const pitch=(guard ? 370 : counter ? 180 : 104-intensity*7)*pitchScale*(event.move==='kick' ? .86 : 1);
       body.frequency.setValueAtTime(pitch,at);
       body.frequency.exponentialRampToValueAtTime(pitch*.57,at+duration);
       bodyGain=audio.createGain();
