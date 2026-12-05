@@ -10,6 +10,8 @@ const arenaFX = (()=>{
   const pool=Array.from({length:640},()=>({}));
   const waves=Array.from({length:24},()=>({life:0}));
   const ghosts=Array.from({length:18},()=>({life:0}));
+  const accents=Array.from({length:14},()=>({life:0}));
+  const tracks=Array.from({length:2},()=>({points:new Float32Array(16*2),count:0,id:null,age:0}));
   const vertices=new Float32Array(pool.length*6);
   const observers=[{},{}];
   const captions=[null,null];
@@ -30,6 +32,7 @@ const arenaFX = (()=>{
   let hitstopUntil=0,slowUntil=0,previousPhase,held=null,previousDraw=null,impactAudio,voiceAudio,stopVoiceAudio,seed=35,drawMs=0,peak=0,frameCost=0,headroom=0,overload=0,budget=1;
   let zoom=1,offsetX=0,offsetY=0,viewHeight=500;
   const labView={scale:1,x:0,y:0,floor:392,pan:0};
+  const cinemaView={scale:1,x:0,y:0,floor:0,pan:0};
   const limit=(value,min,max)=>Math.max(min,Math.min(max,value));
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function cell(kind,palette,shape){return (kind*2+palette)*kinds.length+Math.max(0,kinds.indexOf(shape));}
@@ -97,6 +100,8 @@ const arenaFX = (()=>{
     if(damage>0)valid.damage=Math.round(damage*1000)/1000;
     if(Number.isFinite(event.maxHP) && event.maxHP>100)valid.maxHP=limit(event.maxHP,100,1000);
     if(event.fixed===true)valid.fixed=true;
+    if(event.zone==='head' || event.zone==='body' || event.zone==='leg')valid.zone=event.zone;
+    if(event.back===true)valid.back=true;
     if(combo>0)valid.combo=combo;
     if(event.type==='roundResult' && typeof event.perfect==='boolean')valid.perfect=event.perfect;
     return valid;
@@ -142,6 +147,12 @@ const arenaFX = (()=>{
     if(e.type==='roundResult')return true;
     const p=characterFXProfiles[e.kind],s=presets[settings.quality];
     const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='punish' || e.type==='finish';
+    if(hit || e.type==='ultimateImpact' || e.type==='perfectGuard'){
+      const accent=accents.find(a=>a.life<=0) || accents.reduce((a,b)=>a.life<b.life ? a : b);
+      const size=e.type==='ultimateImpact' ? 4 : e.intensity;
+      Object.assign(accent,{x:e.x,y:e.y,face:e.face,size,zone:e.zone,critical:e.type==='counter',
+        color:e.kind===0 ? '#ffbd55' : p.primary,life:.11+size*.034,total:.11+size*.034});
+    }
     if(['fury','rodeo','ultimateImpact','perfectGuard','wallBounce','breaker','throwEscape'].includes(e.type)){
       const ground=e.type==='fury' || e.type==='ultimateImpact';
       burst(e,ground ? 'dust' : e.type==='rodeo' ? 'wave' : shape,s.burst,1.15);
@@ -179,7 +190,8 @@ const arenaFX = (()=>{
     if(hit){
       const power=e.intensity*p.weight;
       if(!screen || power>=screen.power*.75 || clock-screen.at>.08)screen={...e,power,at:clock,heat:p.heat && e.slot>0};
-      if(e.target!==null)reactions[e.target]={at:clock,color:p.secondary,intensity:e.intensity,type:e.type,face:e.face};
+      if(e.target!==null)reactions[e.target]={at:clock,intensity:e.intensity,face:e.face,
+        zone:e.zone ?? 'body',back:e.back===true};
       if(!reduced.matches){
         if(!e.fixed)hitstopUntil=Math.max(hitstopUntil,clock+[0,.032,.052,.073,.105][Math.round(e.intensity)]*hitstopScale[settings.hitstop]);
         if(e.type==='finish')slowUntil=clock+.39;
@@ -204,6 +216,7 @@ const arenaFX = (()=>{
     }
     for(const wave of waves)wave.life-=dt;
     for(const ghost of ghosts)ghost.life-=dt;
+    for(const accent of accents)accent.life-=dt;
   }
   function actorEvent(type,a,x=a.x,y=a.y,intensity=1){return {type,kind:a.kind,x,y,intensity,face:a.face,player:a.i};}
   function observeAttack(a,state,definitions){
@@ -218,12 +231,25 @@ const arenaFX = (()=>{
     state.attackStage=stage;
     if(stage>2)return;
     const kick=attack.name.startsWith('kick') || data.low;
+    const hand=a.kind===0 && typeof pedroAnimation!=='undefined' ? pedroAnimation.motion(attack) : null;
+    const key=stage*2;
     const event={...actorEvent(stage===0 ? 'windup' : stage===1 ? 'swing' : 'settle',
-      a,a.x+a.face*(stage===0 ? 18 : data.reach*.65),a.y-(data.low ? 24 : kick ? 70 : 103),data.level),
+      a,a.x+a.face*(hand ? hand[key] : stage===0 ? 18 : data.reach*.65),a.y+(hand ? hand[key+1] : -(data.low ? 24 : kick ? 70 : 103)),data.level),
       move:kick ? 'kick' : 'punch'};
     emit(event);
     if(stage===1 && attack.signature)emit({...event,type:'combo'});
     if(stage===1 && attack.directional==='stomp')emit({...event,type:'land',y:a.y,intensity:4});
+  }
+  function observeBerrante(a,state){
+    const shot=a.v2?.cinematic,horn=typeof combat2==='undefined' ? 61 : combat2.balance.ultimateHorn;
+    if(shot?.type!=='ultimate'){state.horn=false;return;}
+    if(state.horn || shot.age<horn)return;
+    state.horn=true;
+    const e=actorEvent('cast',a,a.x+a.face*55,a.y-186,3);
+    const p=characterFXProfiles[a.kind];
+    ring(e,false);burst(e,'ember',presets[settings.quality].burst,.78);
+    const hoof=actorEvent('land',a,a.x-a.face*52,a.y,2);
+    burst(hoof,'dust',Math.ceil(presets[settings.quality].burst*.7),.76);
   }
   function observe(actors,phase,ground,options={}){
     if(!phases.includes(phase))return;
@@ -250,12 +276,13 @@ const arenaFX = (()=>{
       const state=observers[a.i],style=characterFXProfiles[a.kind];
       if(state.kind!==a.kind || state.warp!==a.warp){Object.assign(state,{kind:a.kind,warp:a.warp,x:a.x,y:a.y,step:clock,ghost:clock,fatigue:false,guard:false,sprint:false,attackId:null,attackName:null,jumps:0});}
       const moving=Math.abs(a.x-state.x)>.35;
-      const sprint=a.v2?.dash || a.charge || a.v2?.escape || a.v2?.attack?.signature && a.v2.move;
+      const sprint=a.v2?.dash || a.charge || a.v2?.escape || (a.v2?.attack?.signature || a.v2?.attack?.directional==='charge') && a.v2.move;
       const guarding=Boolean(options.guarding?.[a.i]);
       if(a.hp){
         observeAttack(a,state,options.moves);
+        if(a.kind===0)observeBerrante(a,state);
         if(a.vy<0 && (a.y<ground-2 && state.y>=ground-2 || a.v2?.jumps===2 && state.jumps!==2))emit(actorEvent('jump',a,a.x,a.y,a.v2?.jumps===2 ? 2 : 1));
-        if(a.y>=ground-1 && state.y<ground-5)emit(actorEvent('land',a,a.x,ground,2));
+        if(a.y>=ground-1 && state.y<ground-5)emit(actorEvent('land',a,a.x+a.vx*.025,ground,state.vy>270 || a.tumble ? 3 : 2));
         if(guarding && !state.guard)emit(actorEvent('guard',a,a.x+a.face*24,a.y-69));
         if(a.hp<23 && !state.fatigue){emit(actorEvent('fatigue',a));state.fatigue=true;}
         if(moving && !sprint && a.y>=ground-1 && clock-state.step>style.stride*.0021){
@@ -264,13 +291,13 @@ const arenaFX = (()=>{
         if(sprint && !state.sprint)emit(actorEvent('dash',a,a.x-a.face*24,a.y-41,2));
         if((sprint || a.kind===15 && a.action>0) && moving && presets[settings.quality].trail>1 && !reduced.matches && clock-state.ghost>.046){
           const sprite=options.sprite?.(a);
-          if(sprite?.complete && sprite.naturalWidth){
+          if(sprite?.complete && sprite.naturalWidth || typeof sprite==='string'){
             Object.assign(ghosts[ghostIndex++%ghosts.length],{sprite,x:a.x,y:a.y,face:a.face,life:.19,total:.19});
             state.ghost=clock;
           }
         }
       }
-      Object.assign(state,{x:a.x,y:a.y,sprint,guard:guarding,jumps:a.v2?.jumps});
+      Object.assign(state,{x:a.x,y:a.y,vy:a.vy,sprint,guard:guarding,jumps:a.v2?.jumps});
     }
   }
   function poses(actors){
@@ -316,12 +343,9 @@ const arenaFX = (()=>{
     }
     if(actors?.length===2 && typeof combatView!=='undefined'){
       const caster=actors.find(a=>a.v2?.cinematic?.type==='ultimate');
-      if(caster && !reduced.matches && settings.quality!=='low'){
-        const shot=caster.v2.cinematic,t=shot.age/shot.length;
-        cue=Math.max(cue,Math.sin(t*Math.PI)*.087);focus=caster.x;
-      }
       viewHeight=combatView.config.height;
-      const view=combatView.update(actors,ground,dt,{cue,focus,shakeX,shakeY,reduced:reduced.matches});
+      const base=combatView.update(actors,ground,dt,{cue,focus,shakeX,shakeY,reduced:reduced.matches});
+      const view=caster && !reduced.matches && settings.quality!=='low' ? closeup(base,caster,actors[1-caster.i],ground,shakeX,shakeY) : base;
       zoom=view.scale;offsetX=view.x;offsetY=view.y;
       return view;
     }
@@ -332,6 +356,23 @@ const arenaFX = (()=>{
     if(zoom!==1 || offsetX || offsetY){ctx.translate(offsetX,offsetY);ctx.scale(zoom,zoom);}
     Object.assign(labView,{scale:1,x:0,y:0,floor:ground,pan:0});
     return labView;
+  }
+  function smooth(t){t=limit(t,0,1);return t*t*(3-2*t);}
+  function closeup(base,caster,target,ground,shakeX,shakeY){
+    const shot=caster.v2.cinematic,impact=typeof combat2==='undefined' ? 180 : combat2.balance.ultimateImpact;
+    const age=shot.age;
+    const blend=smooth(age/22)*(1-smooth((age-(shot.length-28))/28));
+    const cut=smooth((age-(impact-71))/49);
+    const strength=blend*(1-cut*.61);
+    const scale=base.scale+strength*.63;
+    const subject=caster.x+(target.x-caster.x)*cut*.52;
+    const desiredX=480-caster.face*(1-cut)*77-subject*scale+shakeX;
+    const bound=180+480*Math.max(0,scale-1);
+    const closeX=limit(desiredX,480*(1-scale)-bound,480*(1-scale)+bound);
+    const y=base.y+(318-(caster.y-139)*scale-base.y)*strength+shakeY*blend;
+    const x=base.x+(closeX-base.x)*blend;
+    Object.assign(cinemaView,{scale,x,y,floor:y+ground*scale,pan:x+480*(scale-1)});
+    return cinemaView;
   }
   function backdrop(ctx){
     if(!cinema || settings.quality==='low')return;
@@ -351,6 +392,10 @@ const arenaFX = (()=>{
     if(presets[settings.quality].trail<2)return;
     for(const g of ghosts){
       if(g.life<=0)continue;
+      if(typeof g.sprite==='string'){
+        ctx.save();ctx.globalAlpha=.19*g.life/g.total;
+        pedroAnimation.draw(ctx,g.sprite,g.x,g.y,g.face);ctx.restore();continue;
+      }
       const w=Math.min(133,148*g.sprite.naturalWidth/g.sprite.naturalHeight);
       ctx.save();ctx.globalAlpha=.16*g.life/g.total;ctx.translate(g.x,g.y);ctx.scale(g.face,1);
       ctx.drawImage(g.sprite,-w*.5,-146,w,146);ctx.restore();
@@ -363,7 +408,11 @@ const arenaFX = (()=>{
       ctx.save();ctx.globalAlpha=.14+pace*.09;ctx.strokeStyle=characterFXProfiles[a.kind].secondary;ctx.lineWidth=1.7;
       ctx.beginPath();ctx.ellipse(a.x,a.y+3,38+pace*8,7+pace*3,0,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
-    const attack=a.v2?.attack, data=definitions?.[attack?.name];
+    const pedro=a.kind===0 && typeof pedroAnimation!=='undefined';
+    const attack=pedro ? pedroAnimation.visualAttack(a) : a.v2?.attack, data=definitions?.[attack?.name];
+    const landmarks=pedro && a.i<2 && pedroAnimation.motion(attack);
+    if(landmarks && data){limbTrace(ctx,a,attack,data,landmarks);return;}
+    if(pedro && a.i<2)tracks[a.i].id=null;
     if(!data)return;
     const age=attack.age-attack.startup;
     if(age<-3 || age>data.active+Math.min(6,attack.recovery))return;
@@ -379,6 +428,44 @@ const arenaFX = (()=>{
       ctx.beginPath();ctx.moveTo(9+(1-t)*12,-size*(kick ? .42 : .20)-i*3);
       ctx.quadraticCurveTo(size*(1.25+t*.7),-size*.40-i*4,size*(.7+t*.55),size*(kick ? .43 : .12)-i*3);
       ctx.stroke();
+    }
+    ctx.restore();
+  }
+  function limbTrace(ctx,a,attack,data,landmarks){
+    const age=attack.age-attack.startup,start=-5,end=data.active+5;
+    const s=tracks[a.i],points=s.points;
+    if(age<start || age>end || reduced.matches){s.id=null;return;}
+    const recent=s.id===attack.id && s.name===attack.name && s.face===a.face && s.warp===a.warp && age>=s.age;
+    if(!recent)s.count=0;
+    // Reconstruct sub-frame samples when the renderer skips a fixed simulation tick.
+    const from=recent ? s.age : Math.max(start,age-3),samples=age>from ? Math.min(8,Math.ceil((age-from)*2)) : Number(!recent);
+    for(let n=1;n<=samples;n++){
+      const t=n/samples,frame=from+(age-from)*t;
+      const stage=frame< -2 ? 0 : frame<1 ? 1 : 2;
+      const u=smooth(stage===0 ? (frame-start)/3 : stage===1 ? (frame+2)/3 : (frame-1)/(data.active+4));
+      const k=stage*2,lx=landmarks[k]+(landmarks[k+2]-landmarks[k])*u;
+      const ly=landmarks[k+1]+(landmarks[k+3]-landmarks[k+1])*u;
+      if(s.count===16){points.copyWithin(0,2);s.count--;}
+      const offset=s.count++*2;
+      points[offset]=(recent ? s.x+(a.x-s.x)*t : a.x)+a.face*lx;
+      points[offset+1]=(recent ? s.y+(a.y-s.y)*t : a.y)+ly;
+    }
+    Object.assign(s,{id:attack.id,name:attack.name,warp:a.warp,face:a.face,age,x:a.x,y:a.y});
+    if(s.count<2 || age< -3 && data.level===1)return;
+    const fade=1-smooth((age-data.active)/(end-data.active));
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    if(data.level>=3 && age<0 && settings.flashes){
+      const tip=(s.count-1)*2,charge=(age-start)/(0-start);
+      ctx.globalAlpha=.42*charge;ctx.strokeStyle='#ffca75';ctx.lineWidth=.9;
+      ctx.beginPath();ctx.ellipse(points[tip],points[tip+1],6+charge*9,4+charge*5,-a.face*.32,0,Math.PI*2);ctx.stroke();
+    }
+    const spaced=budget<.7 || settings.quality==='medium' ? 2 : 1;
+    for(let j=1;j<s.count;j+=spaced){
+      const index=j*2,alpha=j/s.count*fade*(age<0 ? .27 : .78);
+      const next=Math.min(s.count-1,j+spaced-1)*2;
+      ctx.beginPath();ctx.moveTo(points[index-2],points[index-1]);ctx.lineTo(points[next],points[next+1]);
+      ctx.globalAlpha=alpha*.58;ctx.strokeStyle='#e6902d';ctx.lineWidth=4+data.level*2;ctx.stroke();
+      ctx.globalAlpha=alpha;ctx.strokeStyle='#fff1bb';ctx.lineWidth=1+data.level*.65;ctx.stroke();
     }
     ctx.restore();
   }
@@ -402,6 +489,19 @@ const arenaFX = (()=>{
       ctx.save();ctx.globalAlpha=(1-t)*.68;ctx.strokeStyle=w.color;ctx.lineWidth=1.2+w.intensity*(1-t);
       ctx.beginPath();ctx.ellipse(w.x,w.y,radius,radius*(w.ground ? .23 : .57),w.ground ? 0 : -.22,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
+    for(const a of accents){
+      if(a.life<=0)continue;
+      const t=1-a.life/a.total,n=a.critical ? 7 : a.size>=3 ? 6 : 3;
+      ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);
+      ctx.rotate(a.zone==='head' ? -.44 : a.zone==='leg' ? .27 : -.12);
+      for(let i=0;i<n;i++){
+        const angle=(i/(n-1)-.5)*(a.critical ? 2.8 : 1.8);
+        const dx=Math.cos(angle),dy=Math.sin(angle),span=(9+a.size*5+i%2*8)*(1+t*.78);
+        ctx.globalAlpha=(1-t)*(settings.flashes ? .8 : .48);ctx.strokeStyle=i%2 ? '#fff0c8' : a.color;ctx.lineWidth=(a.size>=3 ? 2.7 : 1.35)*(1-t*.55);
+        ctx.beginPath();ctx.moveTo(dx*span*t,dy*span*t);ctx.lineTo(dx*span,dy*span);ctx.stroke();
+      }
+      ctx.restore();
+    }
     if(!active)return;
     const start=performance.now();
     ensureRenderer();
@@ -422,7 +522,7 @@ const arenaFX = (()=>{
     }
     ctx.restore();drawMs=performance.now()-start;
   }
-  function screenEffects(ctx,canvas,actors=[]){
+  function screenEffects(ctx,canvas){
     if(screen){
       const t=(clock-screen.at)/.34;
       if(t<1 && screen.heat && settings.quality==='ultra' && !reduced.matches){
@@ -445,15 +545,6 @@ const arenaFX = (()=>{
         ctx.fillStyle=light;ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
       }
     }
-    for(const a of actors){
-      const r=reactions[a.i];
-      if(!r || clock-r.at>.45)continue;
-      const t=(clock-r.at)/.45;
-      const x=a.x*zoom+offsetX,y=a.y*zoom+offsetY;
-      ctx.save();ctx.globalAlpha=(1-t)*.8;ctx.strokeStyle=r.color;ctx.lineWidth=1.8;
-      ctx.beginPath();ctx.ellipse(x,y+1,30+t*32,7+t*8,0,0,Math.PI*2);ctx.stroke();
-      ctx.restore();
-    }
     for(const c of captions){
       if(!c || clock>=c.until)continue;
       ctx.save();ctx.globalAlpha=Math.min(1,(c.until-clock)*3);ctx.textAlign='center';ctx.font='bold 16px sans-serif';
@@ -467,6 +558,9 @@ const arenaFX = (()=>{
     hitstopUntil=slowUntil=0;previousPhase=undefined;
     if(typeof combatView!=='undefined')combatView.reset();
     taunts.fill(0);captions.fill(null);reactions.fill(null);waves.forEach(w=>w.life=0);ghosts.forEach(g=>g.life=0);
+    for(const accent of accents)accent.life=0;
+    for(const track of tracks)track.id=null;
+    if(typeof pedroAnimation!=='undefined')pedroAnimation.clear();
     observers.forEach(o=>{o.kind=undefined;});
   }
   function cost(ms){frameCost=frameCost*.94+ms*.06;}
@@ -487,9 +581,15 @@ const arenaFX = (()=>{
     if(!r || reduced.matches || !a.hp || !a.stun)return 0;
     return r.face*Math.max(0,1-(clock-r.at)/.23)*r.intensity*.026*(a.y<392 ? 1.24 : 1);
   }
+  function contactReaction(a){
+    const r=reactions[a.i];
+    if(!r || !a.hp || !a.stun && !a.tumble)return null;
+    const progress=a.v2?.impactStop ? 0 : (clock-r.at)/(.15+r.intensity*.06);
+    return progress<1 ? {...r,progress} : null;
+  }
   function stats(){return {active,peak,cap:Math.floor(presets[settings.quality].cap*budget),backend:gpu && ['high','ultra'].includes(settings.quality) ? 'WebGL 2' : 'Canvas 2D',particlesMs:drawMs,renderMs:frameCost};}
   return {configure,prepare,settings:()=>({...settings}),stats,cost,sanitize,emit,tick,observe,poses,camera,backdrop,afterimages,trace,
-    projectiles,particles,screenEffects,personality,hitReaction,clear,flashes:()=>settings.flashes,
+    projectiles,particles,screenEffects,personality,hitReaction,contactReaction,clear,flashes:()=>settings.flashes,
     quality:()=>budget<.70 ? 'low' : budget<.85 && ['high','ultra'].includes(settings.quality) ? 'medium' : settings.quality,
     renderDensity:()=>Math.min(settings.quality==='low' ? 1 : settings.quality==='medium' ? 1.25 : 2,
       budget<.50 ? .77 : budget<.68 ? .88 : budget<.85 ? 1 : 2),

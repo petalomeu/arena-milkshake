@@ -124,7 +124,10 @@ const combat2 = (() => {
   }
   function setStop(frames){
     stopFrames=frames;
-    for(const a of fighters){if(frames)a.v2.impactStop=frames;else delete a.v2.impactStop;}
+    for(const a of fighters){
+      if(frames)a.v2.impactStop=frames;
+      else{delete a.v2.impactStop;delete a.v2.contactPose;}
+    }
   }
   function impact(level,blocked=false){
     if(phase==='fight' && !sequence)setStop(Math.max(stopFrames,Math.max(1,balance.hitstop[level]-(blocked ? 1 : 0))));
@@ -167,7 +170,7 @@ const combat2 = (() => {
     if(!chaining && !(a.v2.chainClock && b.v2?.juggle && b.stun)){a.v2.chain=0;a.v2.chainClock=0;}
     a.netActionId=(a.netActionId || 0)+1;a.netActionInput=inputSeq;
     a.v2.attack={name,age:0,startup:windup,recovery,used:false,hit:false,air,dashStrike,repeated,id:a.netActionId,inputSeq,
-      ...(signature && {signature:true}),...(pedro && {pedro}),...(directional && {directional})};
+      ...(signature && {signature:true}),...(chaining && {linked:true}),...(pedro && {pedro}),...(directional && {directional})};
     a.v2.buffer=null;
     a.v2.move=0;
     a.v2.dashCombo=0;
@@ -558,7 +561,23 @@ const combat2 = (() => {
     const center=(attack.air ? aerialHeight : poseHeight)*scale;
     return {x:a.face>0 ? a.x+offset : a.x-offset-extent,y:a.y-center-data.height/2,w:extent,h:data.height};
   }
-  function intersects(a,b){return a.x<b.x+b.w && a.x+a.w>b.x && a.y<b.y+b.h && a.y+a.h>b.y;}
+  function impactPoint(area,target,face){
+    const torso=box(target,'hurt'),head=box(target,'head');
+    // Keep the original torso-then-head validity, and use the greater overlap to paint the contact.
+    const bodyArea=overlap(area,torso),headArea=overlap(area,head);
+    if(!bodyArea && !headArea)return null;
+    const high=headArea>bodyArea,hurt=high ? head : torso;
+    const x=(Math.max(area.x,hurt.x)+Math.min(area.x+area.w,hurt.x+hurt.w))/2;
+    const y=(Math.max(area.y,hurt.y)+Math.min(area.y+area.h,hurt.y+hurt.h))/2;
+    return {x,y,zone:high ? 'head' : y>target.y-torso.h*.35 ? 'leg' : 'body',back:target.face===face};
+  }
+  function overlap(a,b){return Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x,b.x))*
+    Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));}
+  function keepImpactPose(actor,attack){
+    if(actor.kind!==0 || !actor.v2.impactStop)return;
+    const {name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,directional}=attack;
+    actor.v2.contactPose={name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,directional};
+  }
   function separate(a,b,previous){
     if(!a.hp || !b.hp || a.charge || b.charge || a.bedWalk || b.bedWalk ||
         a.nap || b.nap || a.asleep || b.asleep || embrace)return;
@@ -608,9 +627,10 @@ const combat2 = (() => {
       b.x=Math.max(55,Math.min(905,s.targetX-a.face*turn*32));b.y=ground-turn*38;
     }
     if(age===contact){
-      hit(a,b,move.damage,move.push,.42,true,false,0,finisher ? 'v2_kick_heavy' : 'v2_punch_heavy',true);
+      const point={x:b.x-a.face*15,y:b.y-93,zone:'body',back:b.face===a.face};
+      hit(a,b,move.damage,move.push,.42,true,false,0,finisher ? 'v2_kick_heavy' : 'v2_punch_heavy',true,'upper',point);
       if(b.hp){b.tumble=.45;b.vy=finisher ? -345 : -275;}
-      if(finisher)emitCombatFX('ultimateImpact',a,b,4,2,'kick');
+      if(finisher)emitCombatFX('ultimateImpact',a,b,4,2,'kick',0,0,undefined,point);
       else emitCombatFX('rodeo',a,b,3);
     }
     if(age>=contact && b.hp)applyMomentum(b,tick);
@@ -625,15 +645,13 @@ const combat2 = (() => {
       if(!attack)continue;
       if(cannotAct(actor) || actor.nap || actor.charge || embrace){interrupt(actor);continue;}
       const area=box(actor,'hit'),step=pedroStep(attack);
-      const hurt=area && [box(target,'hurt'),box(target,'head')].find(candidate=>intersects(area,candidate));
-      if(!attack.used && area && hurt && target.hp && !target.v2.escape && !target.v2.juggle?.protected &&
+      const point=!attack.used && area && impactPoint(area,target,actor.face);
+      if(point && target.hp && !target.v2.escape && !target.v2.juggle?.protected &&
           (!(step?.grab || attack.directional==='ultimate') || target.y===ground) &&
           !(actor.kind===8 && (target.asleep || target.sleepRecovery))){
         attack.used=true;
         const upper=step?.upper || !step?.low && attack.name.startsWith('punch');
-        const x=(Math.max(area.x,hurt.x)+Math.min(area.x+area.w,hurt.x+hurt.w))/2;
-        const y=(Math.max(area.y,hurt.y)+Math.min(area.y+area.h,hurt.y+hurt.h))/2;
-        contacts.push({actor,target,attack,point:{x,y},blocked:!step?.grab && canBlock(target,upper ? 'upper' : 'low')});
+        contacts.push({actor,target,attack,point,blocked:!step?.grab && canBlock(target,upper ? 'upper' : 'low')});
       }
     }
     for(const {actor,target,attack,blocked,point} of contacts){
@@ -641,6 +659,7 @@ const combat2 = (() => {
       if(blocked){
         const perfect=perfectGuard(target,true);
         impact(data.level,true);
+        keepImpactPose(actor,attack);
         emitCombatFX(perfect ? 'perfectGuard' : 'block',actor,target,data.level,0,attack.name.startsWith('punch') ? 'punch' : 'kick',0,0,undefined,point);
         if(actor.v2.repetition?.name!==attack.name)actor.v2.repetition={name:attack.name,count:1,ticks:60-attack.age};
         const cost=perfect ? 0 : [7,11,16][data.level-1];
@@ -652,7 +671,7 @@ const combat2 = (() => {
           target.blockFlash=.18;
           target.vx=actor.face*data.push*(perfect ? .08 : .24);
           combatCue('block');
-          effects.push({kind:'basic-impact',owner:actor.i,x:target.x-actor.face*24,y:target.y-88,time:0,defended:true});
+          effects.push({kind:'basic-impact',owner:actor.i,x:point.x,y:point.y,time:0,defended:true});
         }
         continue;
       }
@@ -670,6 +689,7 @@ const combat2 = (() => {
       attack.hit=hit(actor,target,(step?.damage ?? data.damage)*comboScale*p.force,
         (step?.push ?? data.push)*force,stun*tick,false,false,0,'v2_hit_'+contact,true,'upper',point);
       if(!attack.hit || target.hp===wasHit)continue;
+      keepImpactPose(actor,attack);
       if(actor.v2.repetition?.name!==attack.name)actor.v2.repetition={name:attack.name,count:1,ticks:60-attack.age};
       actor.v2.chain++;
       actor.v2.chainClock=60;
@@ -786,8 +806,7 @@ const combat2 = (() => {
     v.debugContact=name;v.debugDamage=Math.round(damage*100)/100;
     v.debugCombo=Math.round(((v.chain ? v.debugCombo ?? 0 : 0)+damage)*100)/100;
   }
-  function pose(a){
-    const m=a.v2.attack;
+  function pose(a,m=a.v2.attack){
     if(!m)return null;
     const d=definitions[m.name];
     const end=m.startup+d.active;
@@ -818,7 +837,7 @@ const combat2 = (() => {
       }
     }
     const lean=poseIndex===1 ? [4,9,15][d.level-1] : tilt*120;
-    return {kick:kick || d.low,index:poseIndex,lean,low:d.low,level:d.level,air:m.air,dashStrike:m.dashStrike,artIndex,shift,tilt};
+    return {kick:kick || d.low,index:poseIndex,active:d.active,lean,low:d.low,level:d.level,air:m.air,dashStrike:m.dashStrike,artIndex,shift,tilt};
   }
   function mount(){
     if(new URLSearchParams(location.search).get('combat')==='2')document.querySelector('#combat-rules').value='v2';

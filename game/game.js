@@ -1739,7 +1739,7 @@ function emitCombatFX(type, actor, target, intensity, slot=0, move='punch',damag
   const event=fx.sanitize({type,kind:type==='block' && target ? target.kind : actor.kind,player:actor.i,target:target?.i,
     x:point?.x ?? (target ? target.x-actor.face*18 : actor.x+actor.face*(type==='whiff' ? 54 : 20)),
     y:point?.y ?? (target ? target.y-87 : actor.y-75),focusX:actor.x,focusY:actor.y-76,face:actor.face,intensity,slot,move,damage,combo,perfect,
-    fixed:Boolean(actor.v2),maxHP:target ? healthLimit(target) : undefined});
+    fixed:Boolean(actor.v2),maxHP:target ? healthLimit(target) : undefined,zone:point?.zone,back:point?.back});
   if(!event)return;
   presentation?.contact(event);
   fx.emit(event);
@@ -3296,7 +3296,9 @@ function pupinhoJrPose(a,state,modernPose) {
 function fighter(a,pressed = keys,quality='high') {
   const guard = isDefending(a,pressed);
   const shot=a.v2?.cinematic?.type==='ultimate' ? a.v2.cinematic : null;
-  const modernPose=!shot && !(a.kind===0 && phase==='end') && usesCombat2() && a.v2 && a.hp && !a.stun && !a.flash && !a.tumble && !a.frozen ? combat2.pose(a) : null;
+  const pilot=a.kind===0 && usesCombat2() && typeof pedroAnimation!=='undefined';
+  const move=pilot ? pedroAnimation.visualAttack(a) : a.v2?.attack;
+  const modernPose=!shot && !(a.kind===0 && phase==='end') && usesCombat2() && a.v2 && a.hp && !a.stun && !a.flash && !a.tumble && !a.frozen ? combat2.pose(a,move) : null;
   const guardStep=guard && phase==='fight' && pressed.has(a.keys[0])!==pressed.has(a.keys[1])
     ? Math.abs(Math.sin((last || 0)*.015))*2 : 0;
   if(a.deaf>0)text('SURDEZ '+a.deaf.toFixed(1)+'s',a.x,a.y-175,13,'#edb1ff');
@@ -3409,7 +3411,8 @@ function fighter(a,pressed = keys,quality='high') {
   const chargeFrame = a.kind===3 && (state==='transform' || state==='dash')
     ? Math.min(tiles.length-1,Math.max(0,Math.floor((state==='transform' ? (.62-a.charge)/.14 : (.48-a.charge)/.48)*tiles.length)))
     : frameIndex;
-  const hornPose=shot ? shot.age<combat2.balance.ultimateHorn ? specialSequence['0-sequence-horn-lift'] : specialSequence['0-sequence-horn-cast'] : null;
+  const hornPose=shot ? shot.age<20 || shot.age>=shot.length-14 ? sprites[0].special[0]
+    : shot.age<combat2.balance.ultimateHorn ? specialSequence['0-sequence-horn-lift'] : specialSequence['0-sequence-horn-cast'] : null;
   const preferred=hornPose || featuredSpecialPose(a,state,castElapsed) || (a.kind===pupinhoJr && jrFrames[pupinhoJrPose(a,state,modernPose)]) || tiles[chargeFrame];
   const tile=preferred?.complete && preferred.naturalWidth ? preferred : sprites[a.kind].idle.find(image=>image.complete && image.naturalWidth);
   presentation?.reflect(ctx,a,tile,ground,quality);
@@ -3435,14 +3438,18 @@ function fighter(a,pressed = keys,quality='high') {
     ctx.translate(-a.x,64-a.y);
   }
   const gait=(state==='walk' || state==='run') && !reduceMotion.matches && a.y===ground;
-  const move=a.v2?.attack;
-  const pedroFrame=!shot && a.kind===0 && (pedroResult || !special && !hasCast && !a.charge) && typeof pedroAnimation!=='undefined' && pedroAnimation.pick(
-    crouching ? 'crouch' : state,visibleGesture || state==='idle' ? personality : null,move,modernPose,last || 0,reduceMotion.matches);
+  const now=last || 0;
+  const travel=pilot ? pedroAnimation.travel(a,state,now,ground) : null;
+  const contact=pilot && (state==='hurt' || state==='rise' || state==='fall' && a.y<ground && a.hp) ? fx?.contactReaction(a) : null;
+  const damagePose=contact && pedroAnimation.reaction(contact,a);
+  const pedroFrame=!shot && a.kind===0 && (pedroResult || !special && !hasCast && !a.charge) && typeof pedroAnimation!=='undefined' &&
+    (damagePose || (pilot && contact ? null : travel || pedroAnimation.pick(crouching ? 'crouch' : state,
+      visibleGesture || state==='idle' ? personality : null,move,modernPose,now,reduceMotion.matches)));
   const signature=modernPose && move?.signature && move.age<=move.startup && !reduceMotion.matches
     ? championAnimations.sample(a.kind,'combo',move.age/move.startup) : null;
   const gesture=signature || ((visibleGesture || state==='idle' && personality?.type==='idle') && !reduceMotion.matches ? personality : null);
-  const recoil=fx?.hitReaction(a) ?? 0;
-  const combatPoseTransform=recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture);
+  const recoil=pilot ? 0 : fx?.hitReaction(a) ?? 0;
+  const combatPoseTransform=!pilot && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
   if(combatPoseTransform){
     ctx.save();
     ctx.translate(a.x,a.y);
@@ -3466,6 +3473,7 @@ function fighter(a,pressed = keys,quality='high') {
     ctx.translate(-a.x,-a.y);
   }
   const rim=presentation?.rim(ctx,a,quality);
+  if(pilot)pedroAnimation.remember(a,pedroFrame && pedroAnimation.ready(pedroFrame) ? pedroFrame : null);
   if(pedroFrame && pedroAnimation.draw(ctx,pedroFrame,a.x,pedroResult ? ground : a.y-guardStep,a.face)){
     if(pedroIsCrying(a) && phase==='fight'){
       ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);
@@ -3659,6 +3667,7 @@ function fighter(a,pressed = keys,quality='high') {
   }
 }
 
+let goldenBull;
 function drawRodeo(a,target){
   if(a.kind!==0 || !(a.v2?.furyActive || a.v2?.cinematic?.type==='ultimate'))return;
   const shot=a.v2.cinematic?.type==='ultimate' ? a.v2.cinematic : null;
@@ -3668,11 +3677,16 @@ function drawRodeo(a,target){
   rect(a.x-155,a.y-245,310,310,light);
   const charge=a.v2.attack?.directional==='charge';
   if(!shot && !charge || !readyImage(bull))return;
-  const travel=shot ? Math.max(0,Math.min(1,(progress-.45)/.34)) : .15;
+  const travel=shot ? Math.max(0,Math.min(1,(shot.age-(combat2.balance.ultimateImpact-56))/56)) : .15;
   const x=a.x-a.face*105+(target.x-a.x+a.face*105)*travel;
-  ctx.save();ctx.globalAlpha=shot ? Math.sin(Math.PI*progress)*.74 : .32;
-  ctx.filter='sepia(1) saturate(2.2) brightness(1.45)';
-  drawEffectSprite(bull,x,shot ? ground-61 : ground+1,shot ? 288 : 180,a.face);ctx.restore();
+  if(!goldenBull){
+    const tile=document.createElement('canvas');tile.width=bull.naturalWidth;tile.height=bull.naturalHeight;
+    const tint=tile.getContext('2d');tint.filter='sepia(1) saturate(2.2) brightness(1.45)';tint.drawImage(bull,0,0);goldenBull=tile;
+  }
+  const alpha=shot ? Math.sin(Math.PI*progress)*.77 : .32;
+  const width=shot ? 288 : 180,height=width*goldenBull.height/goldenBull.width;
+  ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,shot ? ground-61 : ground+1);ctx.scale(a.face,1);
+  ctx.drawImage(goldenBull,-width/2,-height,width,height);ctx.restore();
 }
 
 function hudStatus(actor,i){
@@ -3775,7 +3789,9 @@ function frame(now) {
   presentation?.tick(dt,phase,fighters,bench,winner,specials);
   fx?.tick(Math.min(.12,frameElapsed),frameElapsed);
   fx?.observe(actors,phase,ground,{winner,moves:combat2.definitions,guarding:actors.map((actor,i)=>isDefending(actor,i===1 && online?.role==='guest' ? online.localKeys : keys)),
-    sprite:a=>{const frames=sprites[a.kind][a.action ? 'punch' : 'run'];return frames?.[Math.floor(now/74)%frames.length];}});
+    sprite:a=>{const key=a.kind===0 && typeof pedroAnimation!=='undefined' && pedroAnimation.lastPose(a);
+      if(key)return key;
+      const frames=sprites[a.kind][a.action ? 'punch' : 'run'];return frames?.[Math.floor(now/74)%frames.length];}});
   ctx.save();
   const view=fx?.camera(ctx,actors,ground,Math.min(.1,frameElapsed)) ?? fallbackView;
   arena(quality,view);
@@ -3798,7 +3814,7 @@ function frame(now) {
   if(usesCombat2() && phase==='fight')combat2.drawDebug();
   if (phase==='fight') drawDazzle();
   ctx.restore();
-  fx?.screenEffects(ctx,canvas,actors);
+  fx?.screenEffects(ctx,canvas);
   presentation?.hud(ctx,{actors:fighters,bench,time,costs:combat2.energy.specialCosts,cooldown:cooldownFor,status:hudStatus});
   presentation?.title(ctx,phase,countdown,fightCue,fighters);
   if(usesCombat2() && phase==='fight')combat2.drawDebugOverlay();

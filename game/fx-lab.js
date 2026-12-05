@@ -120,19 +120,24 @@ function frame(now){
   const bridge=run?.move==='combo' && comboPose && age>=run.contact+.08 && age<run.contact+.20;
   const transition=bridge ? championAnimations.sample(displayed[0].kind,'combo',(age-run.contact-.08)/.12,
     reduced.matches) : null;
-  let customFrame;
+  let customFrame,pedroDemo;
   if(run?.pedro && age<1.09){
     const part=age<run.contact+.11 ? -1 : age<run.contact+.36 ? 0 : 1;
     const hitTime=run.contact+(part+1)*.24;
-    const move=part<0 ? {name:pedroCombos[run.pedro].command[0]}
-      : {pedro:{id:run.pedro,part}};
-    const index=age<hitTime ? 0 : age<hitTime+.10 ? 1 : 2;
-    customFrame=pedroAnimation.pick('punch',null,move,{index},now,reduced.matches);
+    const start=part<0 ? 0 : run.contact+(part===0 ? .11 : .36);
+    const combo=pedroCombos[run.pedro],name=part<0 ? combo.command[0] : combo.hits[part].move;
+    const move={name,id:part+2,age:Math.round((age-start)*60),startup:Math.max(1,Math.round((hitTime-start)*60)),
+      recovery:15,...(part>=0 && {pedro:{id:run.pedro,part}})};
+    customFrame=pedroAnimation.pick('punch',null,move,{active:5},now,reduced.matches);
+    pedroDemo={...displayed[0],v2:{attack:move}};
   }
   actorArt(displayed[0],gesture?.sprite || comboPose || action,gesture || transition,customFrame);
   const hit=run?.pedro && run.contacts>0 && age<1.02 || run?.impact && age<.71 && (run.move==='combo' || !visualMoves.has(run.move) && ['hit','counter','finish'].includes(run.outcome));
   actorArt(displayed[1],hit ? 'hurt' : 'idle');
-  if(run && (['punch','kick'].includes(run.move) || comboPose)){
+  if(pedroDemo){
+    const name=pedroDemo.v2.attack.name;
+    arenaFX.trace(ctx,pedroDemo,{[name]:{active:5,level:run.intensity,reach:105}});
+  }else if(run && (['punch','kick'].includes(run.move) || comboPose)){
     const name=comboPose || run.move;
     const finishing=run.move==='combo' && age>=run.contact+.08;
     const demo={...displayed[0],v2:{attack:{name,id:finishing ? 2 : 1,
@@ -143,7 +148,7 @@ function frame(now){
     arenaFX.trace(ctx,demo,moves);
   }
   arenaFX.particles(ctx);ctx.restore();
-  arenaFX.screenEffects(ctx,canvas,displayed);
+  arenaFX.screenEffects(ctx,canvas);
   arenaFX.cost(performance.now()-renderAt);
   frames++;
   if(now-sampleAt>650){
