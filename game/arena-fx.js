@@ -4,7 +4,7 @@ const arenaFX = (()=>{
   const presets={low:{cap:72,burst:6,trail:1},medium:{cap:180,burst:12,trail:2},high:{cap:360,burst:20,trail:3},ultra:{cap:640,burst:30,trail:4}};
   const kinds=['spark','dust','ring','heart','crystal','bolt','smoke','coin','wave','cross','ember','drop','star','pixel','grid','quake','shadow','ribbon'];
   const types=new Set(['hit','counter','punish','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard','windup','swing','settle','combo','guardBreak','roundResult',
-    'perfectGuard','wallBounce','breaker','airCombo','fury','rodeo','ultimate','ultimateImpact','throwEscape']);
+    'perfectGuard','wallBounce','breaker','airCombo','fury','rodeo','ultimate','ultimateImpact','throwEscape','knockdownCelebrate']);
   const contacts=new Set(['hit','counter','block','whiff','finish']);
   const personalities=new Set(['entry','victory','defeat','taunt','fatigue']);
   const pool=Array.from({length:640},()=>({}));
@@ -147,6 +147,10 @@ const arenaFX = (()=>{
     if(e.type==='roundResult')return true;
     const p=characterFXProfiles[e.kind],s=presets[settings.quality];
     const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='punish' || e.type==='finish';
+    if(e.type==='knockdownCelebrate'){
+      burst(e,p.accent,Math.ceil(s.burst*.35),.66);
+      return true;
+    }
     if(hit || e.type==='ultimateImpact' || e.type==='perfectGuard'){
       const accent=accents.find(a=>a.life<=0) || accents.reduce((a,b)=>a.life<b.life ? a : b);
       const size=e.type==='ultimateImpact' ? 4 : e.intensity;
@@ -345,7 +349,7 @@ const arenaFX = (()=>{
       const caster=actors.find(a=>a.v2?.cinematic?.type==='ultimate');
       viewHeight=combatView.config.height;
       const base=combatView.update(actors,ground,dt,{cue,focus,shakeX,shakeY,reduced:reduced.matches});
-      const view=caster && !reduced.matches && settings.quality!=='low' ? closeup(base,caster,actors[1-caster.i],ground,shakeX,shakeY) : base;
+      const view=caster && !caster.v2.cinematic.clash && !reduced.matches && settings.quality!=='low' ? closeup(base,caster,actors[1-caster.i],ground,shakeX,shakeY) : base;
       zoom=view.scale;offsetX=view.x;offsetY=view.y;
       return view;
     }
@@ -361,7 +365,7 @@ const arenaFX = (()=>{
   function closeup(base,caster,target,ground,shakeX,shakeY){
     const shot=caster.v2.cinematic,impact=typeof combat2==='undefined' ? 180 : combat2.balance.ultimateImpact;
     const age=shot.age;
-    const blend=smooth(age/22)*(1-smooth((age-(shot.length-28))/28));
+    const blend=smooth((age-18)/23)*(1-smooth((age-(shot.length-28))/28));
     const cut=smooth((age-(impact-71))/49);
     const strength=blend*(1-cut*.61);
     const scale=base.scale+strength*.63;

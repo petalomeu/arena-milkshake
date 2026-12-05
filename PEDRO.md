@@ -19,7 +19,7 @@ Pedro joga perto, alternando investidas que iniciam pressão, chutes que empurra
 | Matador de Onça | F | Especial original. |
 | Foon | G | Especial original. |
 | Fúria do Rodeio | Com Fúria cheia, segure a defesa e pressione F → Q | Aura e poeira durante 8 segundos. Dano ×1,10 e velocidade da investida ×1,12. |
-| O Último Berrante | Com 100 de energia, segure a defesa e pressione F + G | A cena de 3,8 segundos ocorre após um acerto válido. O arranque pode errar ou ser defendido com guarda agachada. |
+| O Último Berrante | Com 100 de energia, segure a defesa e pressione F + G | A cena de 3,8 segundos começa ao aceitar o comando. Fora de um choque de supremos, o dano depende do alcance e pode ser defendido com guarda agachada. |
 
 Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repetir uma direção. No Coice de Boi, o soco inicial precisa conectar. Os três combos antigos também exigem confirmar a abertura. No controle, use as ações equivalentes. No PlayStation, o supremo continua usando um botão traseiro com Quadrado e Triângulo. O ajuste de hitstop no menu atua na apresentação do Clássico. O Combate 2.0 usa a pausa da simulação compartilhada.
 
@@ -32,7 +32,8 @@ Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repeti
 | Impactos | Hitstop fixo de 2, 4, 5 e 6 ticks para as intensidades 1 a 4. O relógio e a simulação congelam juntos. Defesa reduz a pausa em um tick. Inputs recebidos na pausa são aplicados na retomada. Faíscas, reação direcional, recuo e áudio mantêm autoria cosmética. A colisão dos básicos fornece o ponto de interseção para o efeito. |
 | Pedro | Três combos preservados, comandos distintos para a ombrada, o gancho, o coice e o pisão, Laço com defesa ativa, Fúria e especial cinematográfico. A Fúria ganha 8 por acerto, mais bônus por sequência e contra-ataque, e perde 8 por segundo após 3 segundos sem contato. |
 | Combate avançado | Contra-ataque acrescenta 4 frames de hitstun. A defesa perfeita tem 4 frames, preserva energia e reduz bloqueio e recuo. Defesa + pulo interrompe combos nas condições de recuo por 50 de energia, uma vez por campeão por round. O teto de sequência é de seis impactos encadeados, com proteção de recuperação, gravidade e hitstun progressivos. Há limites de um lançamento e um rebote por sequência. |
-| Supremo | O anfitrião confirma alcance, altura e guarda antes da cena. O berrante toca no frame 61, o impacto no frame 180 e a cena termina no frame 228. Antes do impacto, o adversário mantém a vida e o duelo bloqueia movimentos que interfeririam. A saída restaura a câmera dinâmica e as ações. |
+| Supremo | O anfitrião compromete a cena na ativação, toca o berrante no frame 61, resolve o dano no frame 180 e devolve os controles no frame 228. Um segundo supremo aceito em até 9 ticks locais (150 ms) ou 18 ticks online (300 ms) entra na mesma cena e cada participante recebe um impacto, inclusive em nocaute duplo. A margem online acomoda o transporte dos comandos. |
+| Queda e comemoração | Ao tocar o chão após uma derrubada, o campeão fica protegido por 2,05 segundos. A recuperação em pé ocupa os 0,22 s finais. O rival apto comemora por 1,08 s; numa queda dupla os dois recuperam. |
 
 ## Arquivos e configuração
 
@@ -66,7 +67,7 @@ Os outros campeões mantêm as passivas, os especiais, os sprites e as assinatur
 
 ## Validação
 
-- Chrome com simulação em passos fixos. Passaram vida em duas camadas, um dano por janela ativa, hitstop com a opção visual desligada, defesa perfeita, contra-ataque, comandos espelhados, lançador e combo aéreo, Pisão, rebote, quebra de combo, proteção de recuperação, Fúria, saída do Laço e supremo acertando, terminando e errando sem iniciar a cena.
+- Chrome com simulação em passos fixos. Passaram vida em duas camadas, acerto único, hitstop, defesa perfeita, contra-ataque, comandos espelhados, lançador e combo aéreo, Pisão, rebote, quebra de combo, Fúria e saída do Laço. A versão atual também passou com proteção de queda, comemoração, supremo fora de alcance com animação completa, guarda baixa, dois impactos simultâneos e nocaute duplo.
 - A **Investida Sertaneja** registrou **2,068 + 5,460 + 7,465** de dano e mostrou **3 hits e 7,5%** da vida total. O **Último Berrante** aplicou **31,35 pontos** em um único impacto na configuração padrão do teste.
 - Chrome e Edge passaram em **WebRTC** e **WebSocket**, com os mesmos três acertos, a troca da reserva, o menu online com a luta em andamento, a cena de 228 frames e o dano do supremo sincronizado.
 - Duelos roteirizados com movimento e guarda em alcances distintos mediram **31,27 s** no perfil agressivo, **60,97 s** no equilibrado e **93,45 s reais** no defensivo (90 no cronômetro e o restante em hitstop). Esses resultados dependem de frequência, posicionamento e golpes escolhidos.

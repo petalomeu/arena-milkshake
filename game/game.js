@@ -326,6 +326,7 @@ function reactionFrame(elapsed) {
 }
 
 const ground = 392;
+const knockdownTiming={hold:2.05,salute:1.08,rise:.22};
 const roundSeconds = 90;
 const dedewBabySeconds = 4;
 const roster = [
@@ -488,6 +489,7 @@ function reset(playing) {
 }
 
 function isDefending(a,pressed=keys){
+  if(a.knockedFor>0 || a.saluteFor>0)return false;
   if(usesCombat2() && a.v2)return combat2.defending(a,pressed);
   return !a.frozen && a.hp>0 && a.guardEnergy>1e-8 && !a.guardBreak && !a.guardNeedsRelease && pressed.has(a.keys[3]) && a.y===ground && !a.stun && !a.snare && !a.asleep && !a.sleepRecovery && !a.nap && !a.bedWalk && !a.charge && !a.tumble;
 }
@@ -541,7 +543,8 @@ function guardBlocks(a,cost=25,basic=false,level='upper',showFX=true){
   return true;
 }
 function hit(a,b,damage,push,stun,grab = false, blanketHit = false, specialSlot = 0, basic = '', guardResolved=false, level='upper',point) {
-  if (!b.hp || (a.kind===8 && (b.asleep || b.sleepRecovery) && !blanketHit)) return false;
+  if (!b.hp || b.knockedFor>0 || b.v2?.cinematic?.type==='ultimate' && !a.v2?.cinematic?.clash ||
+      (a.kind===8 && (b.asleep || b.sleepRecovery) && !blanketHit)) return false;
   const earnsEnergy=usesCombat2() && !specialSlot && a.v2?.cinematic?.type!=='ultimate';
   const impactLevel=specialSlot ? specialSlot===2 ? 4 : 3 : basic.endsWith('_heavy') ? 3 : basic.endsWith('_mid') ? 2 : 1;
   const targetAttack=b.v2?.attack;
@@ -622,7 +625,7 @@ function lucreciGrowthBonus(target) {
 }
 
 function damageFighter(target,damage,playHurt=false) {
-  if (!target.hp) return;
+  if (!target.hp || target.knockedFor>0) return;
   if(damage>0 && target.v2)target.guardDelay=1;
   const before=target.hp;
   const multiplier=target.v2 ? combat2.balance.damage : .55;
@@ -714,6 +717,7 @@ function advanceSpecialCooldowns(dt) {
 }
 
 function attack(a,b,slot,legacyBasic=false) {
+  if(a.knockedFor>0 || a.saluteFor>0)return;
   if(!legacyBasic && usesCombat2() && a.v2 && (slot===0 || slot===3)){
     combat2.basic(a,b,slot===0 ? 'punch2' : 'kick2');
     return;
@@ -1158,6 +1162,7 @@ function paintConfirmation(player) {
       loadSpecialHD(kind);
       loadBasicArt(kind);
       if(kind===0 && typeof pedroAnimation!=='undefined')pedroAnimation.warm();
+      championAnimations.warm(kind);
     }
   }
   panel.querySelector('.confirm').textContent = locked[player] ? 'Alterar escolha' : tagTeam.enabled ? 'Confirmar dupla' : cpu.active && player===1 ? 'Confirmar oponente' : 'Confirmar campeão';
@@ -1498,6 +1503,7 @@ function update(dt) {
   }
   if (phase !== 'fight') return;
   const version2=usesCombat2();
+  updateKnockdowns(dt);
   tagTeam.tick(dt);
   const previousPositions=fighters.map(a=>a.x);
   if(version2)combat2.timers();
@@ -1788,7 +1794,7 @@ function emitCombatFX(type, actor, target, intensity, slot=0, move='punch',damag
 
 function tryCombatTaunt(player) {
   const a=fighters[player];
-  if(!fx || phase!=='fight' || !a?.hp || a.stun || a.action || a.tumble || a.y<ground || fighters.some(f=>f.v2?.cinematic))return false;
+  if(!fx || phase!=='fight' || !a?.hp || a.stun || a.action || a.tumble || a.knockedFor>0 || a.saluteFor>0 || a.y<ground || fighters.some(f=>f.v2?.cinematic))return false;
   const now=performance.now();
   if(now-lastTaunt[player]<3500)return false;
   lastTaunt[player]=now;
@@ -1838,7 +1844,7 @@ function updateFurtiva(effect,a,b,dt) {
   if(t<furtiva.throwTime)return;
   effect.hit=true;
   const gap=(b.x-a.x)*direction;
-  if(!b.hp || b.v2?.escape || b.y<ground-34 || gap<18 || gap>96){
+  if(!b.hp || b.knockedFor>0 || b.v2?.escape || b.y<ground-34 || gap<18 || gap>96){
     effect.missed=true;
     return;
   }
@@ -1909,7 +1915,7 @@ function updateEffects(dt) {
       if(effect.grab && effect.time>=specialTiming.hug){
         effect.grab=false;
         const a=fighters[effect.owner],b=fighters[1-effect.owner];
-        if(a.hp && b.hp && !a.stun && !a.frozen && a.action && !embrace && !keys.has(b.keys[2]) &&
+        if(a.hp && b.hp && !b.knockedFor && !a.stun && !a.frozen && a.action && !embrace && !keys.has(b.keys[2]) &&
             !b.charge && b.y>=ground-45 && Math.abs(a.x-b.x)<125 && Math.abs(a.y-b.y)<75 && !guardBlocks(b)){
           a.face=Math.sign(b.x-a.x)||a.face;
           embrace={a,b,time:0};
@@ -1957,9 +1963,9 @@ function updateEffects(dt) {
     if(effect.kind==='dedew-coffee'){
       const distance=(target.x-effect.x)*effect.face;
       if(!effect.hit && effect.time>=.22 && target.hp && distance>=20 && distance<=305 && Math.abs(target.y-effect.y)<95){
-        const guarded=isDefending(target);
-        effectHit(effect,{...attacker,face:effect.face},target,14,190,.25);
-        if(!guarded){target.coffeeBurn=5;target.coffeeClock=.5;holdSpecial(attacker,1,'coffeeBurn');}
+        if(effectHit(effect,{...attacker,face:effect.face},target,14,190,.25)){
+          target.coffeeBurn=5;target.coffeeClock=.5;holdSpecial(attacker,1,'coffeeBurn');
+        }
         effect.hit=true;
       }
       continue;
@@ -2957,7 +2963,7 @@ function evolution(a) {
   return a.kind===7 ? Math.min(6,Math.max(0,Math.floor((roundSeconds-time+1e-6)/10))) : 0;
 }
 function moveFighter(a,b,pressed,dt) {
-  if(pupinhoJrCasting(a))return;
+  if(pupinhoJrCasting(a) || a.knockedFor>0 || a.saluteFor>0)return;
   if(usesCombat2() && a.v2){combat2.move(a,b,pressed,dt);return;}
   if(!a.hp || a.guardBreak || a.frozen || a.tumble)return;
   const gap=b.x-a.x;
@@ -2980,6 +2986,7 @@ function fighterMoveSpeed(a,guarding) {
   return base*(a.moveTime>.32 ? 1 : .69)*(a.buff ? 1.52 : a.frenzy ? 1.78 : a.ascended ? 1.32 : 1)*slow;
 }
 function jump(a,pressed) {
+  if(a.knockedFor>0 || a.saluteFor>0)return;
   if (a.y === ground && !a.frozen && !a.stun && !a.guardBreak && !a.snare && !a.asleep && !a.sleepRecovery && !a.nap && !a.bedWalk && !a.charge && !pressed.has(a.keys[3])) {
     if(phase==='fight' && a.vy>=0){
       combatCue('jump');
@@ -2989,6 +2996,8 @@ function jump(a,pressed) {
   }
 }
 function applyMomentum(a,dt) {
+  if(a.knockedFor>0){a.vx=a.vy=0;return;}
+  if(a.tumble>0 && (a.y<ground || a.vy<0))a.fallPending=true;
   a.x = Math.max(55,Math.min(905,a.x+a.vx*dt));
   if(a.v2 && (a.x===55 && a.vx<0 || a.x===905 && a.vx>0))combat2.wall(a);
   a.vx *= Math.exp(-7*dt);
@@ -2998,8 +3007,26 @@ function applyMomentum(a,dt) {
   if (a.y === ground) {
     if(phase==='fight' && wasAirborne && a.vy>240)combatCue(usesCombat2() && a.tumble ? 'fall' : 'ground_impact');
     a.vy = 0;
+    if(a.hp && (a.fallPending || a.tumble>knockdownTiming.rise))landKnockdown(a);
   }
   if(usesCombat2() && a.v2)combat2.afterMomentum(a,wasAirborne);
+}
+function landKnockdown(a){
+  a.knockedFor=knockdownTiming.hold;a.fallPending=false;a.saluteAwarded=false;a.vx=0;
+}
+function updateKnockdowns(dt){
+  for(const a of fighters){
+    if(a.knockedFor>0){a.knockedFor=Math.max(0,a.knockedFor-dt);if(!a.knockedFor)a.tumble=0;}
+    if(a.saluteFor>0)a.saluteFor=Math.max(0,a.saluteFor-dt);
+  }
+  for(const b of fighters){
+    if(!b.hp || b.saluteAwarded || b.knockedFor<knockdownTiming.salute+knockdownTiming.rise)continue;
+    const a=fighters[1-b.i];
+    if(!a.hp || a.y<ground || a.knockedFor || a.stun || a.tumble || a.action>.03 || a.v2?.attack || a.charge ||
+      a.frozen || a.bedWalk || a.asleep || a.nap || a.guardBreak || embrace)continue;
+    b.saluteAwarded=true;a.saluteFor=knockdownTiming.salute;a.vx=0;
+    emitCombatFX('knockdownCelebrate',a,null,1);
+  }
 }
 
 function rect(x,y,w,h,color) {
@@ -3334,10 +3361,11 @@ function pupinhoJrPose(a,state,modernPose) {
 
 function fighter(a,pressed = keys,quality='high') {
   const guard = isDefending(a,pressed);
-  const shot=a.v2?.cinematic?.type==='ultimate' ? a.v2.cinematic : null;
+  const cinema=a.v2?.cinematic;
+  const shot=cinema?.type==='ultimate' && !(cinema.clash && cinema.age>=combat2.balance.ultimateImpact) ? cinema : null;
   const pilot=a.kind===0 && usesCombat2() && typeof pedroAnimation!=='undefined';
   const move=pilot ? pedroAnimation.visualAttack(a) : a.v2?.attack;
-  const modernPose=!shot && phase!=='end' && usesCombat2() && a.v2 && a.hp && !a.stun && !a.flash && !a.tumble && !a.frozen ? combat2.pose(a,move) : null;
+  const modernPose=!shot && phase!=='end' && usesCombat2() && a.v2 && a.hp && !a.knockedFor && !a.saluteFor && !a.stun && !a.flash && !a.tumble && !a.frozen ? combat2.pose(a,move) : null;
   const guardStep=guard && phase==='fight' && pressed.has(a.keys[0])!==pressed.has(a.keys[1])
     ? Math.abs(Math.sin((last || 0)*.015))*2 : 0;
   if(a.deaf>0)text('SURDEZ '+a.deaf.toFixed(1)+'s',a.x,a.y-175,13,'#edb1ff');
@@ -3347,6 +3375,7 @@ function fighter(a,pressed = keys,quality='high') {
   const special = a.charge || embrace?.a === a || pupinhoJrCasting(a) || (a.action && ['FOOOON!','SUPER ABRAÇO','MILKSHAKE TURBO','GRANADA DE FUMAÇA','BRILHO DA CARECA','COMEDOR DE AÇÚCAR!','PEIDO INFECTANTE','TOSCANA DESENROLADA','SERINGA DA LOUCURA','DORME NENÉM','INVOCAÇÃO DA FISIOTERAPEUTA','OVO IMPRIMIR EM','SUPERENXAQUECA','GOLPE DA FELICIDADE','PODER DOS TABLETS','MOLHO DE PIMENTA','INVESTIDA DO PATACO','ESGUICHO DO CAFÉ','DÊDÊWZINHU'].includes(a.label));
   const personality=fx?.personality(a);
   let state = a.hp === 0 ? 'fall'
+    : a.knockedFor>0 ? a.knockedFor>knockdownTiming.rise ? 'fall' : 'rise'
     : a.nap ? 'sleep'
     : a.asleep ? 'fall'
     : a.sleepRecovery ? (a.sleepRecovery>.12 ? 'rise' : 'idle')
@@ -3388,7 +3417,9 @@ function fighter(a,pressed = keys,quality='high') {
     state==='idle' && ['entry','victory','taunt','fatigue'].includes(personality.type) ||
     state==='fall' && personality.type==='defeat' || state==='hurt' && personality.type==='reaction');
   const celebration=phase==='end' && personality?.type==='victory';
-  const authored=celebration || visibleGesture && personality.type==='taunt' ? personality.authored : null;
+  const saluting=a.hp>0 && a.saluteFor>0 && !a.knockedFor;
+  const authored=saluting ? championAnimations.authored(a.kind,'victory',2*(1-a.saluteFor/knockdownTiming.salute),reduceMotion.matches)
+    : celebration || visibleGesture && personality.type==='taunt' ? personality.authored : null;
   const propPose=authored==='coffee' ? dedewCoffeePose : authored==='milk-sip' ? downIdle
     : authored==='horn-raise' ? specialSequence['0-sequence-horn-lift'] : authored==='horn-play' ? specialSequence['0-sequence-horn-cast'] : null;
   if(authored && authored!=='pedro-fist'){
@@ -3448,7 +3479,7 @@ function fighter(a,pressed = keys,quality='high') {
   const frameIndex=hasCast ? Number((embrace?.a===a ? embrace.time : castElapsed) >=
       (a.kind===9 && castSlot===1 ? .24 : a.kind===1 && castSlot===1 ? .25 : .17))
     : modernPose ? (modernPose.index===2 ? tiles.length-1 : modernPose.index)
-    : authored ? Math.min(tiles.length-1,Math.floor(personality.seconds*6))
+    : authored ? Math.min(tiles.length-1,Math.floor((saluting ? knockdownTiming.salute-a.saluteFor : personality.seconds)*6))
     : state==='hurt' && damageExpression ? (damageExpression.intensity>=3 && damageExpression.progress<.63 ? tiles.length-1 : 0)
     : visibleGesture && personality.sprite ? Math.min(tiles.length-1,personality.index)
     : maykimJump ? (a.y < ground-35 ? 1 : a.vy < 0 ? 0 : 2)
@@ -3530,6 +3561,8 @@ function fighter(a,pressed = keys,quality='high') {
     else{
       ctx.save();ctx.translate(a.x,y);ctx.scale(a.face*.48,.48);ctx.drawImage(propPose,-256,-480);ctx.restore();
     }
+  }else if(!authored && championAnimations.drawCombat(ctx,a,state,modernPose)){
+    // This sheet shares the original ground pivot and the active contact still uses the existing attack atlas.
   }else if(pedroFrame && pedroAnimation.draw(ctx,pedroFrame,a.x,pedroResult ? ground : a.y-guardStep,a.face)){
     if(pedroIsCrying(a) && phase==='fight'){
       ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);
@@ -3837,7 +3870,10 @@ function frame(now) {
   const renderAt=performance.now();
   resizeCombatCanvas();
   const lockedPose=fighters.some(a=>a.v2?.cinematic || a.v2?.impactStop);
-  const actors=online?.role==='guest' && phase==='fight' && !lockedPose ? [advanceRemoteVisual(dt),advanceGuestVisual(dt)] : fighters;
+  const actors=online?.role==='guest' && phase==='fight' && !lockedPose ? [
+    fighters[0].knockedFor || fighters[0].saluteFor ? fighters[0] : advanceRemoteVisual(dt),
+    fighters[1].knockedFor || fighters[1].saluteFor ? fighters[1] : advanceGuestVisual(dt)
+  ] : fighters;
   const bench=online?.role==='guest' ? online.tagStatus ?? tagTeam.status() : tagTeam.status();
   const hp1=fighters[0].hp+(bench?.[0]?.hp ?? 0),hp2=fighters[1].hp+(bench?.[1]?.hp ?? 0);
   const winner=hp1===hp2 ? null : Number(hp2>hp1);
@@ -4061,6 +4097,7 @@ function receiveOnline(message) {
   }
 }
 function predictAttack(a,slot,sequence) {
+  if(a.knockedFor>0 || a.saluteFor>0 || a.v2?.cinematic)return;
   if (a.nap) {
     if (slot===0 && !a.cloneAction) a.cloneAction=.26;
     return;
@@ -4178,6 +4215,7 @@ function reconcileGuestVisual(previous,ack=0) {
   visual.stun=confirmed.stun;
   visual.flash=confirmed.flash;
   visual.tumble=confirmed.tumble;
+  visual.knockedFor=confirmed.knockedFor;visual.saluteFor=confirmed.saluteFor;
   visual.infectionTicks=confirmed.infectionTicks;
   visual.slow=confirmed.slow;visual.frozen=confirmed.frozen;visual.affection=confirmed.affection;
   visual.coffeeBurn=confirmed.coffeeBurn;
@@ -4205,7 +4243,7 @@ function reconcileGuestVisual(previous,ack=0) {
 }
 
 function predictGuestMotion(a,action,down,seq){
-  if(!a?.v2 || a.stun || a.frozen || a.guardBreak || a.tumble || a.snare || a.asleep || embrace)return;
+  if(!a?.v2 || a.stun || a.frozen || a.guardBreak || a.tumble || a.knockedFor || a.saluteFor || a.v2.cinematic || a.snare || a.asleep || embrace)return;
   const now=performance.now(),p=combat2.profiles[a.kind],paint=online.combatPaint || a;
   if(action==='jump' && !a.action && !a.charge && !a.v2.attack && !a.v2.dash && !online.localKeys.has(a.keys[3])){
     const pending=online.motionPreview;

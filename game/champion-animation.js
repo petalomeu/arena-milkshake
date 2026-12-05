@@ -46,6 +46,26 @@ const championAnimations = (() => {
     [['guard','kick','guard'],['run','kick','guard']],
   ];
   const steps=[{},{}];
+  const combatSheets={1:'1-milk-motion.png'};
+  const sheets=new Map();
+  function warm(kind){
+    if(!combatSheets[kind] || sheets.has(kind))return;
+    const sheet=new Image();sheet.src='frames/'+combatSheets[kind];sheets.set(kind,sheet);
+  }
+  function drawCombat(ctx,a,state,pose){
+    if(!combatSheets[a.kind])return false;
+    const regular=pose && !pose.air && !pose.low && !pose.kick && pose.level<=2;
+    const walk=state==='walk' && !pose;
+    if(!walk && (!regular || pose.index===1))return false;
+    warm(a.kind);
+    const sheet=sheets.get(a.kind);
+    if(!sheet.complete || !sheet.naturalWidth)return false;
+    const frame=walk ? movementFrame(a,state,2) : pose.index===0 ? 2 : 3;
+    const display=238;
+    ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);
+    ctx.drawImage(sheet,frame%2*320,Math.floor(frame/2)*320,320,320,-display/2,-display*(290/320),display,display);
+    ctx.restore();return true;
+  }
   function authored(kind,type,seconds,reduced=false){
     const frames=personality[kind]?.[type==='taunt' ? 0 : type==='victory' ? 1 : -1];
     if(!frames)return null;
@@ -82,5 +102,5 @@ const championAnimations = (() => {
     if(reduced)return {...neutral,sprite:type==='combo' ? null : type==='victory' ? victory : type==='defeat' ? 'fall' : null};
     return {sprite,index:Math.floor(t*7),x:value(2)*weight,y:value(3)*weight,tilt:value(4)*weight,scale:1+(value(5)-1)*weight};
   }
-  return {sample,authored,movementFrame,reset};
+  return {sample,authored,movementFrame,warm,drawCombat,reset};
 })();

@@ -7,7 +7,7 @@ const combat2 = (() => {
     hitstop:Object.freeze([0,2,4,5,6]),comboLimit:6,comboScale:Object.freeze([1,.88,.76,.64,.52,.45]),cancel:Object.freeze([6,8,11]),
     perfectGuard:4,breakerCost:50,counterStun:4,maxLaunches:1,maxBounces:1,
     furyMax:100,furyDuration:480,furyDelay:180,furyDecay:8,furyDamage:1.10,
-    ultimateCost:100,ultimateTime:228,ultimateHorn:61,ultimateImpact:180});
+    ultimateCost:100,ultimateTime:228,ultimateHorn:61,ultimateImpact:180,ultimateClash:9,onlineClash:18});
   const maxHP=balance.lifeLayer*balance.layers;
   const bodyPadding=[4,6,7,5,4,3,6,4,5,8,5,3,6,4,6,3];
   const debugEnabled=typeof location!=='undefined' && ['localhost','127.0.0.1','::1'].includes(location.hostname) && new URLSearchParams(location.search).has('boxes');
@@ -120,7 +120,7 @@ const combat2 = (() => {
       if(stopFrames>0){setStop(stopFrames-1);continue;}
       if(sequence){advanceSequence();continue;}
       for(const event of pending.splice(0))input(...event);
-      step(tick);
+      if(sequence)advanceSequence();else step(tick);
     }
   }
   function setStop(frames){
@@ -133,7 +133,7 @@ const combat2 = (() => {
   function impact(level,blocked=false){
     if(phase==='fight' && !sequence)setStop(Math.max(stopFrames,Math.max(1,balance.hitstop[level]-(blocked ? 1 : 0))));
   }
-  function cannotAct(a){return !a.hp || a.stun>0 || a.guardBreak>0 || a.frozen>0 || a.tumble>0 || a.snare>0 || a.asleep>0 || a.sleepRecovery>0 || a.bedWalk>0 || a.v2.block>0;}
+  function cannotAct(a){return !a.hp || a.stun>0 || a.guardBreak>0 || a.frozen>0 || a.tumble>0 || a.knockedFor>0 || a.saluteFor>0 || a.snare>0 || a.asleep>0 || a.sleepRecovery>0 || a.bedWalk>0 || a.v2.block>0;}
   function holdsGuard(a,pressed=keys){return pressed.has(a.keys[3]);}
   function defending(a,pressed=keys){
     return a.y===ground && a.guardEnergy>0 && !a.guardNeedsRelease &&
@@ -330,15 +330,16 @@ const combat2 = (() => {
     movementWind(a,direction,'escape');
     return true;
   }
-  function pedroUltimate(a,b,action){
+  function pedroUltimate(a,b,action,at=commandTick){
     if(a.kind!==0 || a.y!==ground || !holdsGuard(a))return false;
     const previous=a.v2.supremeKey;
-    a.v2.supremeKey={action,tick:hostTick};
-    if(!previous || previous.action===action || hostTick-previous.tick>12)return true;
+    a.v2.supremeKey={action,tick:at};
+    if(!previous || previous.action===action || at-previous.tick>12)return true;
     a.v2.supremeKey=null;
     if(a.guardEnergy<balance.ultimateCost || a.v2.attack || a.action || a.recovery || a.v2.dash || a.v2.escape || a.charge || a.nap || embrace || cannotAct(a))return true;
     a.guardEnergy-=balance.ultimateCost;a.guardDelay=1;
     begin(a,b,'kick3',false,false,online?.handlingInput || 0,false,null,'ultimate');
+    beginUltimate(a);
     return true;
   }
   function uniqueCommand(a,b,action,at){
@@ -370,7 +371,7 @@ const combat2 = (() => {
   function rageCommand(a,action){
     const v=a.v2;
     if(a.kind!==0 || action!=='punch1' || !holdsGuard(a) || v.supremeKey?.action!=='special1' ||
-      hostTick-v.supremeKey.tick>balance.commandGap || v.fury<balance.furyMax || cannotAct(a) || v.attack || a.action)return false;
+      commandTick-v.supremeKey.tick>balance.commandGap || v.fury<balance.furyMax || cannotAct(a) || v.attack || a.action)return false;
     v.supremeKey=null;v.fury=0;v.furyActive=balance.furyDuration;
     emitCombatFX('fury',a,null,3);combatCue('energy_release');return true;
   }
@@ -390,7 +391,12 @@ const combat2 = (() => {
     if(!v)return;
     if(sequence){
       if(sequence.type==='grab' && player===sequence.target && sequence.age<=10 && action==='punch1' && down && holdsGuard(a))endSequence(true);
-      if(action==='guard'){if(down)keys.add(a.keys[3]);else keys.delete(a.keys[3]);}
+      if(action==='guard'){if(down)keys.add(a.keys[3]);else{keys.delete(a.keys[3]);v.supremeKey=null;}}
+      if(sequence?.type==='ultimate'){
+        const canContest=sequence.age<=(online ? balance.onlineClash : balance.ultimateClash);
+        if(action==='crouch' && (!down || canContest))v.crouch=down;
+        if(down && !v.cinematic && canContest && (action==='special1' || action==='special2'))pedroUltimate(a,b,action,at);
+      }
       return;
     }
     if(stopFrames){
@@ -420,7 +426,7 @@ const combat2 = (() => {
       if(hostTick-v[lastTap]<=13){dashNow(a,action==='left' ? -1 : 1);v[lastTap]=-99;}
       else v[lastTap]=hostTick;
     }else if(action==='special1' || action==='special2'){
-      if(pedroUltimate(a,b,action))return;
+      if(pedroUltimate(a,b,action,at))return;
       if(!v.attack && !v.dash && !cannotAct(a) && !defending(a))attack(a,b,Number(action.at(-1)));
     }else if(definitions[action])basic(a,b,action);
   }
@@ -535,7 +541,7 @@ const combat2 = (() => {
     j.wall=false;j.bounces++;a.vx*=-.69;a.vy=-250;
     emitCombatFX('wallBounce',fighters[1-a.i],a,3);combatCue('heavy_collision');return true;
   }
-  function box(a,type){
+  function box(a,type,attack=a.v2?.attack){
     const p=profile(a), state=a.v2;
     const squat=state?.crouch && a.y===ground;
     const scale=a.baby>0 ? .70 : 1;
@@ -553,7 +559,6 @@ const combat2 = (() => {
       const headHeight=Math.round(Math.min(60,p.height*.36)*scale*(squat || resting ? .75 : 1));
       return {x:a.x-headWidth,y:a.y-torso-headHeight+9,w:headWidth*2,h:headHeight};
     }
-    const attack=state.attack;
     if(!attack || attack.age<attack.startup || attack.age>=attack.startup+definitions[attack.name].active)return null;
     const data=definitions[attack.name];
     const step=pedroStep(attack),peak=attack.age===attack.startup+1;
@@ -621,37 +626,80 @@ const combat2 = (() => {
     if(perfect && consume)b.v2.guardAt=-99;
     return perfect;
   }
-  function beginSequence(type,actor,target){
+  function beginGrab(actor,target){
     const move=actor.v2.attack;
-    const length=type==='ultimate' ? balance.ultimateTime : 32;
-    sequence={type,age:0,length,player:actor.i,target:target.i,targetX:target.x,move:move.directional};
-    actor.v2.cinematic={type,age:0,length};
+    const length=32;
+    sequence={type:'grab',age:0,length,player:actor.i,target:target.i,targetX:target.x,move:move.directional};
+    actor.v2.cinematic={type:'grab',age:0,length};
     interrupt(target);target.vx=target.vy=0;actor.vx=0;target.face=-actor.face;actor.v2.move=0;
-    if(type==='ultimate')emitCombatFX('ultimate',actor,target,4,2,'kick');
+  }
+  function beginUltimate(actor){
+    const cast={player:actor.i,attack:actor.v2.attack};
+    sequence ??= {type:'ultimate',age:0,length:balance.ultimateTime,casts:[],landed:[]};
+    sequence.casts.push(cast);
+    actor.v2.cinematic={type:'ultimate',age:sequence.age,length:sequence.length,clash:sequence.casts.length===2};
+    actor.vx=actor.v2.move=0;
+    if(sequence.casts.length===2)fighters[1-actor.i].v2.cinematic.clash=true;
+    emitCombatFX('ultimate',actor,fighters[1-actor.i],4,2,'kick');
+  }
+  function ultimateStrike(cast,clash){
+    const a=fighters[cast.player],b=fighters[1-cast.player],move=pedroDirectional.ultimate;
+    const area=box(a,'hit',{...cast.attack,age:cast.attack.startup+1});
+    const point=clash ? {x:b.x-a.face*15,y:b.y-93,zone:'body',back:false} : area && impactPoint(area,b,a.face);
+    if(!point || !b.hp || b.knockedFor>0 || b.v2.escape || b.y<ground)return false;
+    if(!clash && guardBlocks(b,16,true,'low',false)){
+      emitCombatFX('block',a,b,4,2,'kick',0,0,undefined,point);
+      return false;
+    }
+    const landed=hit(a,b,move.damage,move.push,.42,true,false,0,'v2_kick_heavy',true,'upper',point);
+    if(landed)emitCombatFX('ultimateImpact',a,b,4,2,'kick',0,0,undefined,point);
+    return landed;
+  }
+  function advanceUltimate(s){
+    const age=++s.age,clash=s.casts.length===2;
+    for(const {player} of s.casts)fighters[player].v2.cinematic.age=age;
+    if(age===balance.ultimateHorn)playClip('horn');
+    if(age===balance.ultimateImpact){
+      // Resolve both committed attacks before applying launch or closing the round.
+      for(const cast of s.casts)if(ultimateStrike(cast,clash))s.landed.push(1-cast.player);
+      for(const i of s.landed){
+        const b=fighters[i];
+        if(!clash)interrupt(b);
+        if(b.hp){b.tumble=.45;b.vy=-345;}
+      }
+    }
+    if(age>=balance.ultimateImpact)for(const i of s.landed)if(fighters[i].hp)applyMomentum(fighters[i],tick);
+    if(age<s.length)return;
+    for(const {player} of s.casts){const a=fighters[player];delete a.v2.cinematic;interrupt(a);a.recovery=.18;}
+    sequence=null;releaseSequenceKeys();
   }
   function endSequence(escaped=false){
     const {player,target}=sequence,a=fighters[player],b=fighters[target];
     delete a.v2.cinematic;sequence=null;interrupt(a);
     if(escaped){a.recovery=.23;b.vx=a.face*145;emitCombatFX('throwEscape',b,a,2);}
     else a.recovery=.18;
-    if(a.hp && b.hp)for(const fighter of fighters)if(fighter.v2.guardAt!==undefined)fighter.v2.guardAt=-99;
-    for(const fighter of fighters)for(const index of [0,1,2])keys.delete(fighter.keys[index]);
+    releaseSequenceKeys();
+  }
+  function releaseSequenceKeys(){
+    for(const fighter of fighters){
+      fighter.v2.guardAt=-99;fighter.v2.supremeKey=null;
+      for(const index of [0,1,2])keys.delete(fighter.keys[index]);
+    }
   }
   function advanceSequence(){
+    if(sequence.type==='ultimate'){advanceUltimate(sequence);return;}
     const s=sequence,a=fighters[s.player],b=fighters[s.target],move=pedroDirectional[s.move];
     const age=++s.age;a.v2.cinematic.age=age;
-    const finisher=s.type==='ultimate',contact=finisher ? balance.ultimateImpact : 24;
-    if(finisher && age===balance.ultimateHorn)playClip('horn');
-    if(!finisher && age<contact){
+    const contact=24;
+    if(age<contact){
       const turn=Math.sin(Math.PI*age/contact);
       b.x=Math.max(55,Math.min(905,s.targetX-a.face*turn*32));b.y=ground-turn*38;
     }
     if(age===contact){
       const point={x:b.x-a.face*15,y:b.y-93,zone:'body',back:b.face===a.face};
-      hit(a,b,move.damage,move.push,.42,true,false,0,finisher ? 'v2_kick_heavy' : 'v2_punch_heavy',true,'upper',point);
-      if(b.hp){b.tumble=.45;b.vy=finisher ? -345 : -275;}
-      if(finisher)emitCombatFX('ultimateImpact',a,b,4,2,'kick',0,0,undefined,point);
-      else emitCombatFX('rodeo',a,b,3);
+      hit(a,b,move.damage,move.push,.42,true,false,0,'v2_punch_heavy',true,'upper',point);
+      if(b.hp){b.tumble=.45;b.vy=-275;}
+      emitCombatFX('rodeo',a,b,3);
     }
     if(age>=contact && b.hp)applyMomentum(b,tick);
     if(age>=s.length)endSequence();
@@ -666,8 +714,8 @@ const combat2 = (() => {
       if(cannotAct(actor) || actor.nap || actor.charge || embrace){interrupt(actor);continue;}
       const area=box(actor,'hit'),step=pedroStep(attack);
       const point=!attack.used && area && impactPoint(area,target,actor.face);
-      if(point && target.hp && !target.v2.escape && !target.v2.juggle?.protected &&
-          (!(step?.grab || attack.directional==='ultimate') || target.y===ground) &&
+      if(point && target.hp && !target.knockedFor && !target.v2.escape && !target.v2.juggle?.protected &&
+          (!step?.grab || target.y===ground) &&
           !(actor.kind===8 && (target.asleep || target.sleepRecovery))){
         attack.used=true;
         contacts.push({actor,target,attack,point,blocked:!step?.grab && canBlock(target,strikeLevel(attack))});
@@ -698,8 +746,8 @@ const combat2 = (() => {
       const p=profile(actor);
       const force=p.force*(actor.ascended ? 1.28 : actor.baby>0 ? 1.13 : 1)*(actor.kind===14 && attack.name==='punch3' ? 1.12 : 1);
       const step=pedroStep(attack);
-      if(step?.grab || attack.directional==='ultimate'){
-        beginSequence(step.grab ? 'grab' : 'ultimate',actor,target);return;
+      if(step?.grab){
+        beginGrab(actor,target);return;
       }
       const comboScale=balance.comboScale[Math.min(balance.comboLimit-1,actor.v2.chain)];
       const power=['light','mid','heavy'][data.level-1];

@@ -6,7 +6,8 @@ const pedroAnimation = (() => {
     techniques:['shoulder-windup','shoulder-impact','shoulder-recovery','uppercut-windup','uppercut-impact','uppercut-recovery','kick-windup','kick-impact','kick-recovery'],
     gestures:['fatigue-brace','fatigue-head-down','fatigue-look','entry-step','entry-knuckles','victory-fist',
       'taunt-beckon','taunt-chest','victory-ready','defeat-kneel','hurt-recoil','idle-open'],
-    special:['stomp-windup','stomp-impact','stomp-recovery','grab-windup','grab-impact','grab-recovery']
+    special:['stomp-windup','stomp-impact','stomp-recovery','grab-windup','grab-impact','grab-recovery'],
+    'run-flow':['run-contact','run-support','run-pushoff','run-next-contact']
   };
   const cells=new Map(), images=new Map();
   const poseSets={
@@ -47,7 +48,7 @@ const pedroAnimation = (() => {
   function load(atlas){
     if(!images.has(atlas)){
       const image=new Image();
-      image.src='frames/0-pedro-'+atlas+'.webp';
+      image.src='frames/0-pedro-'+atlas+(atlas==='run-flow' ? '.png' : '.webp');
       images.set(atlas,image);
     }
     return images.get(atlas);
@@ -62,10 +63,10 @@ const pedroAnimation = (() => {
     if(!cell)return false;
     const image=load(cell.atlas);
     if(!image.complete || !image.naturalWidth)return false;
-    const size=320,display=238;
+    const size=320,display=238,columns=cell.atlas==='run-flow' ? 2 : 3;
     ctx.save();
     ctx.translate(x,y);ctx.scale(face,1);
-    ctx.drawImage(image,cell.index%3*size,Math.floor(cell.index/3)*size,size,size,
+    ctx.drawImage(image,cell.index%columns*size,Math.floor(cell.index/columns)*size,size,size,
       -display/2,-display*930/1024,display,display);
     ctx.restore();
     return true;
@@ -129,7 +130,7 @@ const pedroAnimation = (() => {
     if(!moving && (s.state==='walk' || s.state==='run') && state==='idle')s.settleUntil=now+95;
     if(moving){
       const stride=state==='run' ? 105 : 77;
-      const frames=state==='run' ? ['run-lean','run-stride','run-lean','walk-plant'] : ['walk-plant','walk-pass'];
+      const frames=state==='run' ? ready('run-contact') ? atlases['run-flow'] : poseSets.run : ['walk-plant','walk-pass'];
       if(s.state!==state)s.step=0;
       s.step=(s.step+Math.abs(a.x-s.x)/stride)%1;
       s.key=frames[Math.min(frames.length-1,Math.floor(s.step*frames.length))];

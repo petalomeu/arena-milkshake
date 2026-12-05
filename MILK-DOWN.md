@@ -14,3 +14,8 @@ Prompts: preservar o rosto e tipo físico do homem adulto da referência, cabelo
 
 Testes: ambos os slots de jogador, acerto e bloqueio dos especiais, esquiva e alcance, duração exata do congelamento, imobilização, lentidão, defesa, regeneração, limites e reset; regressões de Pedro/Adélia e defesa geral.
 
+## Primeira folha de movimentação e golpes
+
+`game/frames/1-milk-motion.png` tem quatro quadros de 320 × 320 e pivô de chão (160, 290). Os dois primeiros entram na caminhada e mostram calcanhar de chegada e transferência de peso. Os outros dois entram na preparação e na retomada de socos leves e médios. A janela ativa continua usando o desenho de impacto existente e os tempos do combate permanecem iguais.
+
+A folha foi gerada com o ImageGen integrado, usando `1-hd-idle.webp` e `1-hd-punch.webp` como referências. O pedido foi manter o cabelo, o rosto, a camisa floral roxa, os shorts, os tênis e o copo de morango. Os quadros solicitados foram passo curto com calcanhar de apoio, passagem do pé, preparação do soco com o copo protegido e recolhimento do cotovelo com o peso voltando à base. Perspectiva de três quartos, pés visíveis, escala uniforme e transparência em cada célula.

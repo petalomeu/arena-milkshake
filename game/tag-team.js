@@ -65,7 +65,7 @@ const tagTeam = (() => {
   function canSwap(player) {
     const team = teams?.[player], actor = fighters[player];
     if (!team?.bench.hp || team.cooldown > 0 || !actor.hp || phase !== 'fight') return false;
-    return actor.y === ground && !embrace && !actor.stun && !actor.frozen && !actor.tumble && !actor.snare &&
+    return actor.y === ground && !embrace && !actor.knockedFor && !actor.saluteFor && !actor.stun && !actor.frozen && !actor.tumble && !actor.snare &&
       !actor.asleep && !actor.sleepRecovery && !actor.nap && !actor.bedWalk && !actor.charge && !actor.action &&
       !actor.recovery && !actor.guardBreak && !actor.v2.block && !actor.v2.attack && !actor.v2.dash && !actor.v2.escape;
   }
