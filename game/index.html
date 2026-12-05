@@ -11,7 +11,7 @@
 <body data-screen="home">
 <main>
 <div class="shell-background" aria-hidden="true"><div class="arena-embers"></div></div>
-<header><button type="button" class="arena-brand" id="arena-home" aria-label="Menu principal">Arena <strong>Milkshake</strong></button><span id="network-status" role="status" aria-live="polite"></span><output id="duel-performance" aria-label="Desempenho da partida" aria-live="off" hidden></output>
+<header><button type="button" class="arena-brand" id="arena-home" aria-label="Menu principal">Arena <strong>Milkshake</strong></button><span id="network-status" role="status" aria-live="polite"></span>
 <div class="chrome-actions">
   <button type="button" id="arena-settings" class="quiet-button">Configurações</button>
   <button id="fullscreen" type="button" class="quiet-button" aria-label="Ativar tela cheia">Tela cheia</button>
@@ -87,6 +87,7 @@
   <label>Qualidade <select name="quality"><option value="low">Baixo</option><option value="medium">Médio</option><option value="high">Alto</option><option value="ultra">Ultra</option></select></label>
   <label><input type="checkbox" name="flashes"> Reduzir flashes</label>
   <label><input type="checkbox" name="shake"> Reduzir tremores e zoom</label>
+  <label>Hitstop <select name="hitstop"><option value="off">Desligado</option><option value="soft">Suave</option><option value="standard">Padrão</option><option value="strong">Intenso</option></select></label>
   <label><input type="checkbox" name="voices"> Vozes dos campeões</label>
   <label><input type="checkbox" name="performance"> Mostrar desempenho do duelo</label>
   <a href="fx-lab.html">Laboratório de efeitos</a>
@@ -153,6 +154,17 @@
   <div class="versus-side p2"><img alt=""><strong></strong><small></small></div>
 </section>
 <canvas hidden tabindex="0" width="960" height="500" aria-label="Arena de luta para dois jogadores"></canvas>
+<output id="duel-performance" aria-label="Desempenho da partida" aria-live="off" hidden></output>
+<button type="button" id="fight-pause-trigger" aria-label="Abrir menu do duelo">Ⅱ</button>
+<div id="combat-pause" hidden><div role="dialog" aria-modal="true" aria-labelledby="combat-menu-title">
+  <h2 id="combat-menu-title">Menu do duelo</h2>
+  <p id="online-pause-note" hidden>A partida online continua enquanto o menu está aberto.</p>
+  <div class="pause-primary">
+    <button type="button" id="combat-resume">Continuar</button>
+    <button type="button" id="combat-open-settings">Configurações</button>
+    <button type="button" id="combat-fullscreen">Tela cheia</button>
+  </div>
+  <details><summary>Controles e golpes</summary>
 <div class="controls" hidden>
 <div id="combat-classic-controls">
 <section><strong class="p1" id="player-0-name"></strong><p><kbd>A</kbd> <kbd>D</kbd> mover · <kbd>W</kbd> pular · <kbd>S</kbd> defender · consome a barra azul</p><p><kbd>F</kbd> soco · <kbd>R</kbd> chute · <kbd>G</kbd> <span id="player-0-special-0"></span> · <kbd>H</kbd> <span id="player-0-special-1"></span></p></section>
@@ -161,8 +173,9 @@
 <section id="combat-v2-controls" hidden></section>
 </div>
 <p id="guard-tip" hidden>Segure a defesa e use as teclas de movimento para andar protegido. Segurar e bloquear golpes consome energia. Solte para recuperar.</p>
+</details>
 <div id="fight-actions" class="actions" hidden><button type="button" id="change-fighters" class="secondary">Trocar lutadores ou arena</button><button type="button" id="rematch">Reiniciar duelo</button><button type="button" id="fx-taunt" class="secondary">Provocar</button><button type="button" id="fx-taunt-p2" class="secondary">Provocar · P2</button></div>
-<div id="combat-pause" hidden><div role="dialog" aria-modal="true" aria-labelledby="combat-menu-title"><h2 id="combat-menu-title">Menu do duelo</h2><button type="button" id="combat-resume">Continuar</button></div></div>
+</div></div>
 </main>
 <script src="combat-art.js"></script>
 <script src="combat-stance-art.js"></script>
@@ -179,6 +192,7 @@
 <script src="arena-fx-gpu.js"></script>
 <script src="arena-fx.js"></script>
 <script src="arena-fx-audio.js"></script>
+<script src="combat-presentation.js"></script>
 <script src="game.js"></script>
 <script src="combat-audio.js"></script>
 <script src="combat-v2.js"></script>

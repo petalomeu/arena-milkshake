@@ -135,6 +135,7 @@ const arenaUI = (() => {
     if(screen==='settings'){
       show(previous);
       if(pausedForSettings){pausedForSettings=false;combat2.setPaused(false);}
+      else if(previous==='fight' && combat2.isPaused())document.querySelector('#combat-open-settings').focus({preventScroll:true});
     }else if(screen==='stages')returnToSelection();
     else if(screen==='characters' && online){leaveOnline('');show('online');}
     else if(screen==='characters' || screen==='mode'){
@@ -207,6 +208,18 @@ const arenaUI = (() => {
     }
     return true;
   }
+  function pausePad(direction,confirm,cancel){
+    if(!combat2.isPaused())return false;
+    if(cancel){combat2.setPaused(false);return true;}
+    const choices=candidates(document.querySelector('#combat-pause'));
+    if(!choices.length)return true;
+    const focused=document.activeElement;
+    if(direction){
+      const index=choices.indexOf(focused),step=direction==='up' || direction==='left' ? -1 : 1;
+      choices[index<0?0:(index+choices.length+step)%choices.length].focus({preventScroll:true});
+    }else if(confirm && choices.includes(focused))focused.click();
+    return true;
+  }
   function paintMoves(){
     const kind=Number(document.querySelector('#move-champion').value);
     const sheet=document.querySelector('#move-sheet');
@@ -244,6 +257,9 @@ const arenaUI = (() => {
   document.querySelectorAll('[data-back]').forEach(button=>button.onclick=back);
   document.querySelector('#arena-home').onclick=goHome;
   document.querySelector('#arena-settings').onclick=()=>screen==='settings' ? back() : openSettings();
+  document.querySelector('#combat-open-settings').onclick=openSettings;
+  document.querySelector('#combat-fullscreen').onclick=()=>document.querySelector('#fullscreen').click();
+  document.querySelector('#fight-pause-trigger').onclick=()=>combat2.setPaused(true);
   document.querySelector('#selection-back').onclick=back;
   document.querySelector('#online-options').onclick=()=>{configureMode('online');show('mode');};
   copyCode.onclick=async()=>{
@@ -281,6 +297,6 @@ const arenaUI = (() => {
   const initial=new URLSearchParams(location.search).get('view')==='selection' ? 'characters' : 'home';
   body.dataset.screen='';
   show(initial);
-  return {show,selection,versus,sync,preview,pad,back,cue,selectionStatus,room,
+  return {show,selection,versus,sync,preview,pad,pausePad,back,cue,selectionStatus,room,
     frontActive:()=>front.has(screen),screen:()=>screen,activate:primeAudio};
 })();

@@ -344,7 +344,10 @@ const combat2 = (() => {
     if(next){release();classicInput.release();}
     menu=next;
     document.querySelector('#combat-pause').hidden=!menu;
-    if(!menu)canvas.focus({preventScroll:true});
+    if(menu){
+      document.querySelector('#online-pause-note').hidden=!online;
+      document.querySelector('#combat-resume').focus({preventScroll:true});
+    }else canvas.focus({preventScroll:true});
   }
   function route(player,action,down){
     if(action==='tag' && (!tagTeam.enabled || !down))return;

@@ -168,12 +168,7 @@ body[data-screen=characters] .shell-background{background:radial-gradient(ellips
 .versus-center{text-align:center;display:grid;max-width:20vw}
 .versus-center strong{font:italic 900 clamp(62px,15dvh,204px)/.89 var(--display);color:#ffe5aa;text-shadow:0 5px 32px #af73ea}
 .versus-center span{color:#ddd0f4;font:800 clamp(13px,2.4dvh,30px)/1 var(--display);text-transform:uppercase}
-body.fighting main{grid-template-rows:clamp(38px,5.8dvh,68px) minmax(0,1fr) auto auto auto;padding:0 1.2vw .55dvh;gap:.45dvh;background:#070610}
-body.fighting .shell-background{display:none}
-body.fighting #versus{top:clamp(38px,5.8dvh,68px)}
-body.fighting header{height:100%;margin:0 .85vw}
-body.fighting .arena-brand{font-size:clamp(14px,2.4dvh,24px)}
-canvas{width:min(100%,192dvh);max-height:100%;align-self:stretch;justify-self:center;min-height:0;object-fit:contain;outline:none}
+canvas{min-height:0;object-fit:contain;outline:none}
 canvas:focus-visible{outline:none}
 .controls{width:min(100%,1530px);justify-self:center;align-self:center;font-size:clamp(9px,1.44dvh,16px);line-height:1.13;color:#dacfe7}
 #combat-classic-controls{display:grid;grid-template-columns:1fr 1fr;gap:.6em}
@@ -223,3 +218,29 @@ kbd{color:#f3e5ff;font:.95em Barlow,sans-serif;font-weight:800}
   *,*::before,*::after{animation-duration:.001ms!important;transition-duration:.001ms!important}
   .arena-embers{display:none}
 }
+
+body.fighting main{display:grid;place-items:center;grid-template:1fr / 1fr;padding:0;gap:0;background:#080610}
+body.fighting header{display:none}
+body.fighting .shell-background{display:none}
+body.fighting canvas{grid-area:1/1;align-self:center;width:min(100vw,192dvh);height:min(100dvh,52.083333vw);object-fit:contain}
+body.fighting #versus{inset:0}
+#fight-pause-trigger{display:none}
+body.fighting[data-screen=fight] #fight-pause-trigger{
+  display:block;position:absolute;z-index:4;bottom:max(8px,calc((100dvh - min(100dvh,52.083333vw))/2 + 7px));
+  left:50%;transform:translateX(-50%);width:36px;height:25px;padding:0;border:1px solid #c9a3f263;
+  background:#100b1cc9;color:#f7e0fe;font:700 14px Barlow,sans-serif
+}
+#duel-performance{position:absolute;z-index:4;left:50%;bottom:calc(max(8px,(100dvh - min(100dvh,52.083333vw))/2 + 7px) + 28px);
+  transform:translateX(-50%);color:#e8fbf2;font-size:11px;white-space:nowrap;background:#130d22e8;padding:.2em .55em;pointer-events:none}
+#combat-pause{padding:clamp(12px,5dvh,52px) var(--edge);background:#0b0715ee}
+#combat-pause [role=dialog]{width:min(100%,980px);max-height:100%;overflow:auto;text-align:left;overscroll-behavior:contain}
+#combat-pause h2{color:#faf1ff}
+#combat-pause p{margin:.52em 0;color:#d1bedc}
+#combat-pause .pause-primary{display:flex;flex-wrap:wrap;gap:.58em;margin:1em 0}
+#combat-pause :is(button,#combat-resume){margin-top:0;background:#1d152b;color:#f5eafd;border:1px solid #80669c;
+  font:800 clamp(14px,2.1dvh,24px)/1 var(--display);padding:.55em .9em;text-transform:uppercase;letter-spacing:.055em}
+#combat-pause #combat-resume{background:var(--gold);color:#160c21;border-color:var(--gold)}
+#combat-pause summary{cursor:pointer;color:#ffce77;font-weight:750;padding:.4em 0}
+#combat-pause .controls{width:100%;font-size:clamp(10px,1.5dvh,16px)}
+#combat-pause #guard-tip{text-align:left}
+#combat-pause #fight-actions{justify-content:flex-start;margin-top:1.25em}

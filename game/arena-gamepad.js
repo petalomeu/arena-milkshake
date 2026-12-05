@@ -86,6 +86,15 @@ const arenaGamepad = (()=>{
     stepChampion(player,direction);
   }
 
+  function pauseInput(pressed,horizontal,vertical,state){
+    const direction=horizontal ? horizontal<0?'left':'right' : vertical ? vertical<0?'up':'down' : null;
+    const now=performance.now(),repeat=direction && (direction!==state.direction || now>=state.nextMove);
+    if(repeat)state.nextMove=now+(direction===state.direction?140:300);
+    state.direction=direction;
+    if(typeof arenaUI!=='undefined')arenaUI.pausePad(repeat ? direction : null,pressed(xbox.a),pressed(xbox.b));
+    else if(pressed(xbox.a) || pressed(xbox.b))combat2.setPaused(false);
+  }
+
   function fightInput(state,buttons,pressed,horizontal,vertical,rx,ry){
     if(pressed(xbox.menu)){
       const paused=combat2.isPaused();
@@ -94,7 +103,7 @@ const arenaGamepad = (()=>{
       return;
     }
     if(combat2.isPaused()){
-      if(pressed(xbox.a) || pressed(xbox.b)){combat2.setPaused(false);releaseAll();}
+      pauseInput(pressed,horizontal,vertical,state);
       return;
     }
     if(pressed(xbox.rs))tryCombatTaunt(state.player);
@@ -169,7 +178,10 @@ const arenaGamepad = (()=>{
         const direction=horizontal ? horizontal<0 ? 'left' : 'right' : vertical ? vertical<0 ? 'up' : 'down' : null;
         selectionInput(state.player,buttons,pressed,direction,state,standard.length===1);
       }else if(phase==='fight')fightInput(state,buttons,pressed,horizontal,vertical,rx,ry);
-      else if(phase==='end' && (!online || online.role==='host')){
+      else if(phase==='end' && combat2.isPaused()){
+        if(pressed(xbox.menu))combat2.setPaused(false);
+        else pauseInput(pressed,horizontal,vertical,state);
+      }else if(phase==='end' && (!online || online.role==='host')){
         if(pressed(xbox.a) || pressed(xbox.menu))document.querySelector('#rematch').click();
         else if(pressed(xbox.b))returnToSelection();
       }

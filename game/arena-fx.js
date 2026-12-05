@@ -3,7 +3,7 @@
 const arenaFX = (()=>{
   const presets={low:{cap:72,burst:6,trail:1},medium:{cap:180,burst:12,trail:2},high:{cap:360,burst:20,trail:3},ultra:{cap:640,burst:30,trail:4}};
   const kinds=['spark','dust','ring','heart','crystal','bolt','smoke','coin','wave','cross','ember','drop','star','pixel','grid','quake','shadow','ribbon'];
-  const types=new Set(['hit','counter','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard','windup','swing','settle','combo']);
+  const types=new Set(['hit','counter','punish','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard','windup','swing','settle','combo','guardBreak','roundResult']);
   const contacts=new Set(['hit','counter','block','whiff','finish']);
   const personalities=new Set(['entry','victory','defeat','taunt','fatigue']);
   const pool=Array.from({length:640},()=>({}));
@@ -15,23 +15,27 @@ const arenaFX = (()=>{
   const taunts=[0,0];
   const reactions=[null,null];
   const phases=['countdown','fight','end'];
+  const hitstopScale={off:0,soft:.58,standard:1,strong:1.28};
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const columns=16, tile=48, rows=Math.ceil(kinds.length*32/columns);
-  const settings={quality:'high',flashes:!reduced.matches,shake:!reduced.matches,voices:true,performance:false};
+  const settings={quality:'high',flashes:!reduced.matches,shake:!reduced.matches,voices:true,performance:false,hitstop:'standard'};
   try{
     const saved=JSON.parse(localStorage.getItem('arena-combat-fx') || '{}') || {};
     if(Object.hasOwn(presets,saved.quality))settings.quality=saved.quality;
+    if(Object.hasOwn(hitstopScale,saved.hitstop))settings.hitstop=saved.hitstop;
     for(const key of ['flashes','shake','voices','performance'])if(typeof saved[key]==='boolean')settings[key]=saved[key];
   }catch{}
   let atlas,gpu,heatBuffer,preparing=false,active=0,waveIndex=0,ghostIndex=0,clock=0,screen=null,cinema=null;
   let hitstopUntil=0,slowUntil=0,previousPhase,held=null,previousDraw=null,impactAudio,voiceAudio,stopVoiceAudio,seed=35,drawMs=0,peak=0,frameCost=0,headroom=0,overload=0,budget=1;
-  let zoom=1,offsetX=0,offsetY=0;
+  let zoom=1,offsetX=0,offsetY=0,framing=1,center=480;
   const limit=(value,min,max)=>Math.max(min,Math.min(max,value));
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function cell(kind,palette,shape){return (kind*2+palette)*kinds.length+Math.max(0,kinds.indexOf(shape));}
   function configure(next){
     if(Object.hasOwn(presets,next.quality)){settings.quality=next.quality;budget=1;overload=headroom=0;}
     for(const key of ['flashes','shake','voices','performance'])if(typeof next[key]==='boolean')settings[key]=next[key];
+    if(Object.hasOwn(hitstopScale,next.hitstop))settings.hitstop=next.hitstop;
+    if(settings.hitstop==='off'){hitstopUntil=0;held=null;}
     if(!settings.voices)stopVoiceAudio?.();
     active=Math.min(active,presets[settings.quality].cap);
     try{localStorage.setItem('arena-combat-fx',JSON.stringify(settings));}catch{}
@@ -80,15 +84,21 @@ const arenaFX = (()=>{
   function sanitize(event){
     if(!event || !types.has(event.type) || !Number.isInteger(event.kind) || !characterFXProfiles[event.kind] ||
       !Number.isFinite(event.x) || !Number.isFinite(event.y))return null;
-    return {type:event.type,kind:event.kind,x:limit(event.x,-100,1060),y:limit(event.y,-100,560),face:event.face===-1 ? -1 : 1,
+    const damage=Number.isFinite(event.damage) ? limit(event.damage,0,100) : 0;
+    const combo=Number.isInteger(event.combo) ? limit(event.combo,0,64) : 0;
+    const valid={type:event.type,kind:event.kind,x:limit(event.x,-100,1060),y:limit(event.y,-100,560),face:event.face===-1 ? -1 : 1,
       focusX:limit(Number.isFinite(event.focusX) ? event.focusX : event.x,-100,1060),
       focusY:limit(Number.isFinite(event.focusY) ? event.focusY : event.y,-100,560),
       intensity:limit(Number.isFinite(event.intensity) ? event.intensity : 1,1,4),
       slot:event.slot===2 ? 2 : event.slot===1 ? 1 : 0,move:event.move==='kick' ? 'kick' : 'punch',
       player:event.player===1 ? 1 : 0,target:event.target===1 ? 1 : event.target===0 ? 0 : null};
+    if(damage>0)valid.damage=Math.round(damage*1000)/1000;
+    if(combo>0)valid.combo=combo;
+    if(event.type==='roundResult' && typeof event.perfect==='boolean')valid.perfect=event.perfect;
+    return valid;
   }
   function shapeFor(e,p){
-    if(e.type==='block' || e.type==='guard')return p.guard;
+    if(e.type==='block' || e.type==='guard' || e.type==='guardBreak')return p.guard;
     if(e.type==='step')return p.step;
     if(e.type==='land')return p.land;
     if(e.type==='dash' || e.type==='tag')return p.dash;
@@ -125,8 +135,9 @@ const arenaFX = (()=>{
   function emit(raw){
     const e=sanitize(raw);
     if(!e)return false;
+    if(e.type==='roundResult')return true;
     const p=characterFXProfiles[e.kind],s=presets[settings.quality];
-    const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='finish';
+    const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='punish' || e.type==='finish';
     if(personalities.has(e.type)){
       captions[e.player]={x:e.x,y:e.type==='entry' ? 320 : 170,color:p.secondary,line:p[e.type],
         started:clock,until:clock+1.85,type:e.type,kind:e.kind,variant:e.type==='taunt' ? taunts[e.player]++ : 0};
@@ -140,6 +151,9 @@ const arenaFX = (()=>{
       if(swing || s.trail>1)burst(e,swing ? shape : p.accent,Math.max(2,Math.floor(s.burst*(swing ? .36 : .16))),swing ? .66 : .48);
       return true;
     }
+    if(e.type==='guardBreak'){
+      burst(e,'crystal',s.burst,1.06);ring(e);return true;
+    }
     if(e.type==='combo'){
       burst(e,shape,s.burst,1.13);burst(e,p.accent,Math.floor(s.burst*.65),.75);ring(e,shape==='quake');
       return true;
@@ -148,27 +162,27 @@ const arenaFX = (()=>{
     if(['land','dash','jump','guard'].includes(e.type) && s.trail>1)burst(e,e.type==='land' ? 'dust' : p.accent,Math.floor(s.burst*.27),.68);
     const mult=e.type==='step' ? .25 : ['jump','guard','whiff'].includes(e.type) ? .42 : e.type==='cast' ? .82 : 1;
     burst(e,shape,Math.floor(s.burst*mult*(.52+e.intensity*.24)),e.type==='step' ? .62 : 1);
-    if(['hit','counter','block','finish','tag','land','cast'].includes(e.type))ring(e,e.type==='land' || shape==='quake');
+    if(['hit','counter','punish','block','finish','tag','land','cast'].includes(e.type))ring(e,e.type==='land' || shape==='quake');
     if(hit){
       const power=e.intensity*p.weight;
       if(!screen || power>=screen.power*.75 || clock-screen.at>.08)screen={...e,power,at:clock,heat:p.heat && e.slot>0};
       if(e.target!==null)reactions[e.target]={at:clock,color:p.secondary,intensity:e.intensity,type:e.type};
       if(!reduced.matches){
-        hitstopUntil=Math.max(hitstopUntil,clock+[0,.026,.042,.060,.084][Math.round(e.intensity)]);
+        hitstopUntil=Math.max(hitstopUntil,clock+[0,.032,.052,.073,.105][Math.round(e.intensity)]*hitstopScale[settings.hitstop]);
         if(e.type==='finish')slowUntil=clock+.39;
       }
     }
-    if(e.type==='finish' || e.type==='cast' && e.slot===2){
-      cinema={...e,x:e.focusX,y:e.focusY,at:clock,length:e.type==='finish' ? .65 : .48};
-      if(s.trail>=2)burst(e,p.specialB,Math.floor(s.burst*.65),1.12);
+    if(e.type==='finish' || e.type==='cast'){
+      cinema={...e,x:e.focusX,y:e.focusY,at:clock,length:e.type==='finish' ? .68 : e.slot===2 ? .52 : .39};
+      if(s.trail>=2)burst(e,e.slot===1 ? p.specialA : p.specialB,Math.floor(s.burst*.65),1.12);
     }
-    if(contacts.has(e.type))impactAudio?.(e);
+    if(contacts.has(e.type) || e.type==='punish')impactAudio?.(e);
     return true;
   }
   function tick(dt,renderElapsed=dt){
     clock+=limit(dt,0,.12);
     if(renderElapsed>.021){overload++;headroom=0;}else{headroom++;overload=Math.max(0,overload-1);}
-    if(overload>=28){budget=Math.max(.35,budget-.15);overload=0;active=Math.min(active,Math.floor(presets[settings.quality].cap*budget));}
+    if(overload>=16){budget=Math.max(.35,budget-.17);overload=0;active=Math.min(active,Math.floor(presets[settings.quality].cap*budget));}
     if(headroom>=140){budget=Math.min(1,budget+.1);headroom=0;}
     for(let i=active-1;i>=0;i--){
       const p=pool[i];p.life-=dt;
@@ -269,32 +283,57 @@ const arenaFX = (()=>{
     previousDraw=actors;
     return actors;
   }
-  function camera(ctx){
+  function camera(ctx,actors,ground=392,dt=1/60){
     zoom=1;offsetX=offsetY=0;
-    if(!settings.shake || reduced.matches || settings.quality==='low')return;
-    if(screen){
+    if(!settings.shake || reduced.matches)return 0;
+    const fight=actors?.length===2;
+    if(fight){
+      const a=actors[0],b=actors[1],gap=Math.abs(a.x-b.x);
+      const air=limit((ground-Math.min(a.y,b.y))/170,0,1);
+      const target=Math.min(1.44,960/(gap+205),1.42-.25*air);
+      const mid=(a.x+b.x)/2;
+      const ease=1-Math.exp(-dt*8);
+      framing+=(Math.max(1,target)-framing)*ease;
+      center+=(mid-center)*ease;
+      zoom=framing;
+    }
+    if(screen && settings.quality!=='low'){
       const t=(clock-screen.at)/(.11+screen.power*.028);
       if(t<1){
-        const amount=(1-t)*screen.power*1.65;
-        offsetX=screen.face*Math.sin(t*19+1)*amount;
-        offsetY=Math.sin(t*25)*amount*.38;
-        zoom+=Math.sin(t*Math.PI)*Math.min(.036,screen.power*.008);
+        const force=(1-t)*screen.power*1.46;
+        offsetX=screen.face*Math.sin(t*19+1)*force;
+        offsetY=Math.sin(t*25)*force*.35;
+        zoom+=Math.sin(t*Math.PI)*Math.min(.026,screen.power*.006);
       }
     }
-    if(cinema){
+    let focus=center;
+    if(cinema && settings.quality!=='low'){
       const t=(clock-cinema.at)/cinema.length;
       if(t<1){
-        const scale=Math.sin(t*Math.PI)*.063;
-        zoom+=scale;
-        offsetX-=(cinema.x-480)*scale*.55;
-        offsetY-=(cinema.y-250)*scale*.39;
+        const cue=Math.sin(t*Math.PI),amplitude=cinema.intensity===4?.11:cinema.slot===2?.082:.045;
+        zoom+=cue*amplitude;
+        if(fight)focus+=(cinema.x-focus)*cue*.19;
+        else offsetX-=(cinema.x-480)*cue*.04;
+        offsetY-=(cinema.y-250)*cue*.026;
       }
     }
+    if(fight){
+      const gap=Math.abs(actors[0].x-actors[1].x);
+      zoom=Math.min(zoom,Math.max(1,960/(gap+154)));
+      const half=480/zoom;
+      const min=Math.min(actors[0].x,actors[1].x),max=Math.max(actors[0].x,actors[1].x);
+      focus=limit(focus,max+62-half,min-62+half);
+      const x=limit(focus,half,960-half);
+      const y=limit(ground-139/zoom,250/zoom,500-250/zoom);
+      offsetX=limit(offsetX+(480-x)*zoom,-480*(zoom-1),480*(zoom-1));
+      offsetY=limit(offsetY+(250-y)*zoom,-250*(zoom-1),250*(zoom-1));
+    }else{
+      zoom=1+Math.max(zoom-1,Math.abs(offsetX)/480,Math.abs(offsetY)/250);
+    }
     if(zoom!==1 || offsetX || offsetY){
-      const cover=Math.max(zoom-1,Math.abs(offsetX)/480,Math.abs(offsetY)/250);
-      zoom=1+cover;
       ctx.translate(480+offsetX,250+offsetY);ctx.scale(zoom,zoom);ctx.translate(-480,-250);
     }
+    return offsetX;
   }
   function backdrop(ctx){
     if(!cinema || settings.quality==='low')return;
@@ -409,7 +448,6 @@ const arenaFX = (()=>{
       const x=(a.x-480)*zoom+480+offsetX,y=(a.y-250)*zoom+250+offsetY;
       ctx.save();ctx.globalAlpha=(1-t)*.8;ctx.strokeStyle=r.color;ctx.lineWidth=1.8;
       ctx.beginPath();ctx.ellipse(x,y+1,30+t*32,7+t*8,0,0,Math.PI*2);ctx.stroke();
-      if(r.type==='counter'){ctx.fillStyle='#ffe8ad';ctx.textAlign='center';ctx.font='bold 15px sans-serif';ctx.fillText('CONTRA-ATAQUE',x,y-134-t*12);}
       ctx.restore();
     }
     for(const c of captions){
@@ -422,7 +460,7 @@ const arenaFX = (()=>{
   function clear(){
     stopVoiceAudio?.();
     active=waveIndex=ghostIndex=peak=0;screen=cinema=held=previousDraw=null;
-    hitstopUntil=slowUntil=0;previousPhase=undefined;
+    hitstopUntil=slowUntil=0;previousPhase=undefined;framing=1;center=480;
     taunts.fill(0);captions.fill(null);reactions.fill(null);waves.forEach(w=>w.life=0);ghosts.forEach(g=>g.life=0);
     observers.forEach(o=>{o.kind=undefined;});
   }
@@ -442,8 +480,9 @@ const arenaFX = (()=>{
   function stats(){return {active,peak,cap:Math.floor(presets[settings.quality].cap*budget),backend:gpu && ['high','ultra'].includes(settings.quality) ? 'WebGL 2' : 'Canvas 2D',particlesMs:drawMs,renderMs:frameCost};}
   return {configure,prepare,settings:()=>({...settings}),stats,cost,sanitize,emit,tick,observe,poses,camera,backdrop,afterimages,trace,
     projectiles,particles,screenEffects,personality,clear,flashes:()=>settings.flashes,
+    quality:()=>budget<.70 ? 'low' : budget<.85 && ['high','ultra'].includes(settings.quality) ? 'medium' : settings.quality,
     renderDensity:()=>Math.min(settings.quality==='low' ? 1 : settings.quality==='medium' ? 1.25 : 2,
-      budget<.56 ? .85 : budget<.72 ? 1 : 2),
+      budget<.50 ? .77 : budget<.68 ? .88 : budget<.85 ? 1 : 2),
     performanceEnabled:()=>settings.performance,voicesEnabled:()=>settings.voices,
     audio:(impacts,voices,stopVoices)=>{impactAudio=impacts;voiceAudio=voices;stopVoiceAudio=stopVoices;}};
 })();
@@ -457,9 +496,11 @@ function mountArenaFXControls(form){
   quality.value=current.quality;
   flashes.checked=!current.flashes;
   shake.checked=!current.shake;
+  const hitstop=form.querySelector('[name="hitstop"]');
+  if(hitstop)hitstop.value=current.hitstop;
   const voices=form.querySelector('[name="voices"]'),performance=form.querySelector('[name="performance"]');
   if(voices)voices.checked=current.voices;
   if(performance)performance.checked=current.performance;
   form.addEventListener('change',()=>arenaFX.configure({quality:quality.value,flashes:!flashes.checked,shake:!shake.checked,
-    voices:voices?.checked,performance:performance?.checked}));
+    voices:voices?.checked,performance:performance?.checked,hitstop:hitstop?.value}));
 }
