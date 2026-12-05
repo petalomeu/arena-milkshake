@@ -188,12 +188,19 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
   }
 
   function options(next){
-    if('playing' in next)playing=next.playing;
+    if('playing' in next){
+      playing=next.playing;
+      if(playing && !practice && clock>=(spec?.maxFrames ?? 267))resetScene();
+    }
     if('loop' in next)loop=next.loop;
     if('speed' in next)speed=next.speed;
     if('sound' in next)soundOn=next.sound;
     if('boxes' in next){showBoxes=next.boxes;dirty=true;}
     dirty=true;syncAudio();report();
+  }
+  function restart(){
+    playing=true;resetScene();syncAudio();
+    if(practice)canvas.focus({preventScroll:true});
   }
   function close(){
     active=false;observer=onExit=null;
@@ -206,6 +213,6 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     if(!practice || event.code!=='Escape' || !onExit)return;
     event.preventDefault();event.stopImmediatePropagation();onExit();
   },true);
-  return {setup,options,record,contact,advance,close,restart:resetScene,audible,leave:()=>onExit?.(),boxes:()=>showBoxes,
+  return {setup,options,record,contact,advance,close,restart,audible,leave:()=>onExit?.(),boxes:()=>showBoxes,
     practicing:()=>practice && active && playing,visible:()=>active && !document.hidden,needsPaint:()=>playing||dirty};
 })();

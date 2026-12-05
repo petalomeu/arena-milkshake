@@ -244,7 +244,7 @@ const arenaMoveGuide=(()=>{
     bridge?.options({playing});
   };
   controls.restart.onclick=()=>{
-    playing=true;bridge?.options({playing});bridge?.restart();
+    playing=true;bridge?.restart();
     if(practice)iframe?.contentWindow?.focus();
   };
   controls.loop.onclick=()=>{
