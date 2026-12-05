@@ -21,7 +21,7 @@ const controls = document.querySelector('.controls');
 let stageIndex = 0;
 let online = null;
 let countdown=0,fightCue=0;
-const cpu={active:false,think:0,guard:0,jump:0,move:0,crouchGuard:false,plan:'wait',hold:0,taunt:1.5};
+const cpu={active:false,difficulty:'normal',think:0,guard:0,jump:0,move:0,crouchGuard:false,plan:'wait',hold:0,taunt:1.5};
 const onlineFrames={at:0,count:0,fps:60};
 const cpuLevels={
   easy:{think:.30,variance:.20,guard:.23,jump:.28,special:.38,attack:.72},
@@ -1318,12 +1318,7 @@ function setPlayMode(enabled){
 }
 function updateModeUI(){
   document.body.classList.toggle('vs-machine',cpu.active && !online);
-  document.querySelector('#cpu-mode').setAttribute('aria-pressed',String(cpu.active && !online));
-  document.querySelector('#local-mode').setAttribute('aria-pressed',String(!cpu.active && !online));
-  document.querySelector('#cpu-difficulty').disabled=!cpu.active || Boolean(online);
-  const format=document.querySelector('#match-format');
-  format.value=tagTeam.enabled ? 'tag' : 'solo';
-  format.disabled=online?.role==='guest';
+  if(typeof arenaUI!=='undefined')arenaUI.paintMode();
   document.querySelector('#fighter-heading').textContent=tagTeam.enabled ? 'Escolha sua dupla' : 'Escolha seu campeão';
   const mode=online ? 'Duelo online' : cpu.active ? 'Contra a máquina' : '2 jogadores locais';
   document.querySelector('.mode-chip').textContent=tagTeam.enabled ? mode+' · Duplas' : mode;
@@ -1426,7 +1421,7 @@ function updateCPU(dt){
   }
   if(a.stun || a.guardBreak || a.frozen || a.tumble || a.snare || a.asleep || a.sleepRecovery || a.bedWalk){cpu.move=cpu.hold=0;return;}
   if(cpu.think<=0 && !cpu.hold){
-    const difficulty=cpuLevels[document.querySelector('#cpu-difficulty').value] ?? cpuLevels.normal;
+    const difficulty=cpuLevels[cpu.difficulty] ?? cpuLevels.normal;
     cpu.think=difficulty.think+Math.random()*difficulty.variance;
     cpu.plan=chooseCPUPlan(a,b,difficulty,championCPUStyles[a.kind]);
   }
@@ -4525,11 +4520,6 @@ document.querySelector('#join-room').onclick=()=>{
   const code=document.querySelector('#room-code').value.trim().toUpperCase();
   if (/^[0-9A-F]{10}$/.test(code)) openRoom('guest',code);
   else roomStatus.textContent='Digite o código de 10 caracteres do Player 1.';
-};
-document.querySelector('#local-mode').onclick=()=>setPlayMode(false);
-document.querySelector('#cpu-mode').onclick=()=>setPlayMode(true);
-document.querySelector('#match-format').onchange=event=>{
-  if(online?.role!=='guest')setMatchFormat(event.target.value==='tag');
 };
 if(fx){
   mountArenaFXControls(document.querySelector('#fx-options'));

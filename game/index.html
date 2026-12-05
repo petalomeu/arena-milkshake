@@ -31,18 +31,45 @@
     </div>
     <figure class="home-champion" aria-hidden="true"><img alt="" id="home-idle"><figcaption id="home-champion-name"></figcaption></figure>
   </section>
-  <section class="front-screen inner-screen" data-view="mode" hidden>
-    <h2>Modo de jogo</h2>
-<div class="match-menu" aria-label="Configuração do duelo">
-  <div class="match-modes" role="group" aria-label="Tipo de partida">
-    <button id="cpu-mode" type="button" class="secondary" aria-pressed="false">Contra a máquina</button>
-    <button id="local-mode" type="button" class="secondary" aria-pressed="true">Dois jogadores locais</button>
-  </div>
-  <label>Dificuldade <select id="cpu-difficulty"><option value="easy">Fácil</option><option value="normal" selected>Normal</option><option value="hard">Difícil</option></select></label>
-  <label>Formato <select id="match-format"><option value="solo">1 × 1</option><option value="tag">Duplas com troca</option></select></label>
-</div>
-
-    <div class="screen-actions"><button type="button" data-back>Voltar</button><button type="button" id="continue-mode" class="primary">Escolher campeões</button></div>
+  <section class="front-screen mode-screen" data-view="mode" aria-labelledby="mode-heading" hidden>
+    <h2 id="mode-heading">Modo de jogo</h2>
+    <div class="mode-cards" role="group" aria-label="Modo de jogo" data-mode-row>
+      <button id="cpu-mode" class="mode-card mode-card--cpu" type="button" aria-pressed="false">
+        <span class="mode-art" aria-hidden="true">
+          <img class="mode-fighter mode-fighter--left" src="frames/0-hd-guard.webp" alt="" decoding="async">
+          <img class="mode-fighter mode-fighter--right" src="frames/12-hd-guard.webp" alt="" decoding="async">
+        </span>
+        <span class="mode-card-copy"><strong>Contra a Máquina</strong><span>Enfrente um campeão controlado pela IA.</span></span>
+      </button>
+      <button id="local-mode" class="mode-card mode-card--local" type="button" aria-pressed="true">
+        <span class="mode-art" aria-hidden="true">
+          <img class="mode-fighter mode-fighter--left" src="frames/1-hd-punch.webp" alt="" decoding="async">
+          <img class="mode-fighter mode-fighter--right" src="frames/2-hd-guard.webp" alt="" decoding="async">
+        </span>
+        <span class="mode-card-copy"><strong>Versus Local</strong><span>Dispute com um amigo no mesmo computador.</span></span>
+      </button>
+    </div>
+    <div class="mode-options">
+      <div class="mode-format">
+        <h3 id="mode-format-heading">Formato de combate</h3>
+        <div id="match-format" class="mode-formats" role="group" aria-labelledby="mode-format-heading" data-mode-row>
+          <button type="button" data-format="solo" aria-pressed="true"><strong>1 <span>VS</span> 1</strong><span>Um campeão por jogador</span></button>
+          <button type="button" data-format="tag" aria-pressed="false"><strong>2 <span>VS</span> 2</strong><span>Duplas com troca em combate</span></button>
+        </div>
+      </div>
+      <div class="mode-difficulty" hidden>
+        <h3 id="mode-difficulty-heading">Dificuldade da CPU</h3>
+        <div id="cpu-difficulty" class="mode-levels" role="group" aria-labelledby="mode-difficulty-heading" data-mode-row>
+          <button type="button" data-difficulty="easy" aria-pressed="false">Fácil</button>
+          <button type="button" data-difficulty="normal" aria-pressed="true">Normal</button>
+          <button type="button" data-difficulty="hard" aria-pressed="false">Difícil</button>
+        </div>
+      </div>
+    </div>
+    <div class="mode-actions" data-mode-row>
+      <button type="button" class="mode-back" data-back><span aria-hidden="true">←</span> Voltar</button>
+      <button type="button" id="continue-mode" class="mode-confirm"><span>Escolher campeões</span><span aria-hidden="true">→</span></button>
+    </div>
   </section>
   <section class="front-screen inner-screen online-screen" data-view="online" hidden>
     <h2>Multiplayer online</h2>
