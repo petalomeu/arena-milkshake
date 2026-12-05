@@ -127,7 +127,8 @@ const arenaGamepad = (()=>{
       if(state.strike)next.add(state.strike);
     }
     for(const action of state.actions)if(!next.has(action))dispatch(state,action,false);
-    for(const action of next)if(!state.actions.has(action))dispatch(state,action,true);
+    if(next.has('guard') && !state.actions.has('guard'))dispatch(state,'guard',true);
+    for(const action of next)if(action!=='guard' && !state.actions.has(action))dispatch(state,action,true);
     state.actions=next;
   }
 

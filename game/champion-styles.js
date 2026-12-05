@@ -41,6 +41,29 @@ const championCombatStyles = [
   ['Rastro do Judoca','kick1',1.20,1.25,1.19,1.20]
 ].map(([name,finisher,walk,accel,dash,air])=>({name,finisher,walk,accel,dash,air}));
 
+const pedroCombos = {
+  investida:{name:'Investida Sertaneja',command:['punch1','forward','kick3'],hits:[
+    {move:'punch2',art:'shoulder',damage:12,push:85,reach:97,center:101},
+    {move:'punch3',art:'uppercut',damage:19,push:242,reach:91,center:115,launch:275}
+  ]},
+  coice:{name:'Coice de Boiadeiro',command:['punch1','punch1','punch3'],hits:[
+    {move:'punch2',art:'shoulder',damage:11,push:68,reach:93,center:99},
+    {move:'kick3',art:'power-kick',damage:19,push:297,reach:112,center:87}
+  ]},
+  porteira:{name:'Tranco da Porteira',command:['punch2','crouch','kick3'],hits:[
+    {move:'kick2',art:'power-kick',damage:10,push:75,reach:108,center:80},
+    {move:'punch3',art:'shoulder',damage:17,push:274,reach:107,center:99}
+  ]}
+};
+
+const pedroDirectional = {
+  grapple:{name:'Agarrão de Curral',move:'punch3',art:'grapple',damage:15,push:185,reach:57,center:95,grab:true},
+  knee:{name:'Joelhada de Arranque',move:'kick2',art:'knee',damage:11,push:132,reach:74,center:107,upper:true},
+  hook:{name:'Gancho de Recuo',move:'punch2',art:'uppercut',damage:10,push:164,reach:69,center:107},
+  low:{name:'Soco na Base',move:'punch1',art:'low-punch',damage:6,push:88,reach:71,center:57,low:true},
+  ultimate:{name:'Trovão da Roça',move:'kick3',art:'stomp',damage:43,push:325,reach:135,center:64,low:true,launch:300}
+};
+
 function paintChampionBurst(ctx, style, progress, size, face, count, slot = 0) {
   const primary = slot === 2 ? style.accent : style.color;
   const secondary = slot === 2 ? style.color : style.accent;

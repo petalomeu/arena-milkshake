@@ -12,6 +12,7 @@ const arenaFX = (()=>{
   const vertices=new Float32Array(pool.length*6);
   const observers=[{},{}];
   const captions=[null,null];
+  const taunts=[0,0];
   const reactions=[null,null];
   const phases=['countdown','fight','end'];
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -128,7 +129,7 @@ const arenaFX = (()=>{
     const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='finish';
     if(personalities.has(e.type)){
       captions[e.player]={x:e.x,y:e.type==='entry' ? 320 : 170,color:p.secondary,line:p[e.type],
-        started:clock,until:clock+1.85,type:e.type,kind:e.kind};
+        started:clock,until:clock+1.85,type:e.type,kind:e.kind,variant:e.type==='taunt' ? taunts[e.player]++ : 0};
       if(!raw.silent)voiceAudio?.(e.kind,e.type,settings.voices);
       if(['entry','taunt','victory'].includes(e.type))ring(e,e.type==='entry');
       if(e.type==='taunt' || e.type==='victory')burst(e,p.accent,Math.min(s.burst,14),.7);
@@ -195,6 +196,7 @@ const arenaFX = (()=>{
       move:kick ? 'kick' : 'punch'};
     emit(event);
     if(stage===1 && attack.signature)emit({...event,type:'combo'});
+    if(stage===1 && attack.directional==='ultimate')emit({...event,type:'land',y:a.y,intensity:4});
   }
   function observe(actors,phase,ground,options={}){
     if(!phases.includes(phase))return;
@@ -421,7 +423,7 @@ const arenaFX = (()=>{
     stopVoiceAudio?.();
     active=waveIndex=ghostIndex=peak=0;screen=cinema=held=previousDraw=null;
     hitstopUntil=slowUntil=0;previousPhase=undefined;
-    captions.fill(null);reactions.fill(null);waves.forEach(w=>w.life=0);ghosts.forEach(g=>g.life=0);
+    taunts.fill(0);captions.fill(null);reactions.fill(null);waves.forEach(w=>w.life=0);ghosts.forEach(g=>g.life=0);
     observers.forEach(o=>{o.kind=undefined;});
   }
   function cost(ms){frameCost=frameCost*.94+ms*.06;}
@@ -435,7 +437,7 @@ const arenaFX = (()=>{
       ? cue.type : a.hp>0 && a.hp<23 ? 'fatigue' : 'idle';
     const seconds=reacting ? clock-reactions[a.i].at : type==='fatigue' && (!matching || clock>=cue.until)
       ? (clock+a.i*.19)%1.10 : type==='idle' ? clock+a.i*.23 : matching ? clock-cue.started : 0;
-    return {type,...championAnimations.sample(a.kind,type,seconds,reduced.matches)};
+    return {type,variant:matching ? cue.variant : 0,...championAnimations.sample(a.kind,type,seconds,reduced.matches)};
   }
   function stats(){return {active,peak,cap:Math.floor(presets[settings.quality].cap*budget),backend:gpu && ['high','ultra'].includes(settings.quality) ? 'WebGL 2' : 'Canvas 2D',particlesMs:drawMs,renderMs:frameCost};}
   return {configure,prepare,settings:()=>({...settings}),stats,cost,sanitize,emit,tick,observe,poses,camera,backdrop,afterimages,trace,

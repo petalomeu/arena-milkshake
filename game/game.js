@@ -1112,6 +1112,7 @@ function paintConfirmation(player) {
       loadRosterHD(kind);
       loadSpecialHD(kind);
       loadBasicArt(kind);
+      if(kind===0 && typeof pedroAnimation!=='undefined')pedroAnimation.warm();
     }
   }
   panel.querySelector('.confirm').textContent = locked[player] ? 'Alterar escolha' : tagTeam.enabled ? 'Confirmar dupla' : cpu.active && player===1 ? 'Confirmar oponente' : 'Confirmar campeão';
@@ -3193,7 +3194,7 @@ function pupinhoJrPose(a,state,modernPose) {
 
 function fighter(a,pressed = keys) {
   const guard = isDefending(a,pressed);
-  const modernPose=usesCombat2() && a.v2 && a.hp && !a.stun && !a.flash && !a.tumble && !a.frozen ? combat2.pose(a) : null;
+  const modernPose=!(a.kind===0 && phase==='end') && usesCombat2() && a.v2 && a.hp && !a.stun && !a.flash && !a.tumble && !a.frozen ? combat2.pose(a) : null;
   const guardStep=guard && phase==='fight' && pressed.has(a.keys[0])!==pressed.has(a.keys[1])
     ? Math.abs(Math.sin((last || 0)*.015))*2 : 0;
   if(a.deaf>0)text('SURDEZ '+a.deaf.toFixed(1)+'s',a.x,a.y-175,13,'#edb1ff');
@@ -3238,6 +3239,8 @@ function fighter(a,pressed = keys) {
     : a.y < ground ? (a.kind===0 || a.kind===1 || a.kind >= 2 ? 'jump' : 'kick')
     : a.frenzy ? 'run'
     : moving ? (a.buff || a.moveTime > .32 ? 'run' : 'walk') : 'idle';
+  const pedroResult=a.kind===0 && phase==='end' && ['victory','defeat'].includes(personality?.type);
+  if(pedroResult)state=personality.type==='victory' ? 'idle' : 'fall';
   const visibleGesture=personality && (
     state==='idle' && ['entry','victory','taunt','fatigue'].includes(personality.type) ||
     state==='fall' && personality.type==='defeat' || state==='hurt' && personality.type==='reaction');
@@ -3329,10 +3332,12 @@ function fighter(a,pressed = keys) {
   }
   const gait=(state==='walk' || state==='run') && !reduceMotion.matches && a.y===ground;
   const move=a.v2?.attack;
+  const pedroFrame=a.kind===0 && (pedroResult || !special && !hasCast && !a.charge) && typeof pedroAnimation!=='undefined' && pedroAnimation.pick(
+    crouching ? 'crouch' : state,visibleGesture || state==='idle' ? personality : null,move,modernPose,last || 0,reduceMotion.matches);
   const signature=modernPose && move?.signature && move.age<=move.startup && !reduceMotion.matches
     ? championAnimations.sample(a.kind,'combo',move.age/move.startup) : null;
   const gesture=signature || ((visibleGesture || state==='idle' && personality?.type==='idle') && !reduceMotion.matches ? personality : null);
-  const combatPoseTransform=modernPose || a.v2?.dash || a.v2?.escape || gait || gesture;
+  const combatPoseTransform=!pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture);
   if(combatPoseTransform){
     ctx.save();
     ctx.translate(a.x,a.y);
@@ -3354,7 +3359,13 @@ function fighter(a,pressed = keys) {
     }
     ctx.translate(-a.x,-a.y);
   }
-  if(stanceFrame){
+  if(pedroFrame && pedroAnimation.draw(ctx,pedroFrame,a.x,pedroResult ? ground : a.y-guardStep,a.face)){
+    if(pedroIsCrying(a) && phase==='fight'){
+      ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);
+      ctx.translate(pedroFrame.includes('fatigue') ? 42 : 24,pedroFrame.includes('fatigue') ? -122 : -164);
+      drawPedroTears((last || 0)/1000);ctx.restore();
+    }
+  }else if(stanceFrame){
     const [sx,sy,w,h,anchorX,anchorY]=stanceFrame;
     const scale=stance.scale*(crouching ? .82 : 1),width=a.kind===9 && a.ascended ? 1.10 : 1;
     const shift=modernPose?.shift ?? 0;
@@ -4067,9 +4078,10 @@ function predictGuestMotion(a,action,down,seq){
   }
 }
 
-function guestBasicPose(move,preview){
+function guestBasicPose(move,preview,player){
   if(!move)return null;
-  const id=move.inputSeq && !move.signature?'input:'+move.inputSeq:'action:'+move.id;
+  const sequence=move.inputSeq && !move.signature?'input:'+move.inputSeq:'action:'+move.id;
+  const id=player+':'+sequence;
   const now=performance.now();
   const cache=online.visualAttacks;
   let timeline=cache.get(id);
@@ -4081,7 +4093,14 @@ function guestBasicPose(move,preview){
     timeline.age=Math.max(timeline.age+(now-timeline.at)*.06,move.age);
     timeline.at=now;
   }
-  const total=move.startup+combat2.definitions[move.name].active+move.recovery;
+  const contactEnd=move.startup+combat2.definitions[move.name].active;
+  const total=contactEnd+move.recovery;
+  // A delayed snapshot can skip the active interval. Display its impact pose once.
+  if((move.pedro || move.directional) && !timeline.impactDrawn && timeline.age>=move.startup &&
+      (timeline.age<contactEnd || move.age>=move.startup && move.age<total)){
+    timeline.impactDrawn=true;
+    return {...move,age:Math.min(timeline.age,contactEnd-1)};
+  }
   return timeline.age<total?{...move,age:timeline.age}:null;
 }
 
@@ -4098,7 +4117,7 @@ function advanceRemoteVisual(dt){
     paint.x+=(targetX-paint.x)*Math.min(1,dt*36);
     paint.y+=(targetY-paint.y)*Math.min(1,dt*36);
   }
-  const attack=v?.attack?guestBasicPose(v.attack,null):null;
+  const attack=v?.attack?guestBasicPose(v.attack,null,0):null;
   return {...a,...paint,action:Math.max(0,a.action-elapsed),v2:v?{...v,attack}:v};
 }
 
@@ -4138,7 +4157,7 @@ function advanceGuestVisual(dt) {
       paint.y+=(Math.max(104,desiredY)-paint.y)*Math.min(1,dt*32);
     }
     const move=confirmed.stun || confirmed.frozen ? null : guestBasicPose(confirmed.v2.attack || preview?.move,
-      !confirmed.v2.attack || confirmed.v2.attack.inputSeq===preview?.seq ? preview : null);
+      !confirmed.v2.attack || confirmed.v2.attack.inputSeq===preview?.seq ? preview : null,1);
     const special=online.specialPaint;
     const action=special && (confirmed.netActionInput===special.seq || online.predictedAttack>online.acknowledgedInput)
       ? Math.min(visual.action,Math.max(0,special.duration-(performance.now()-special.startedAt)/1000)) : visual.action;
