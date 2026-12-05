@@ -32,16 +32,22 @@ const tagTeam = (() => {
   }
 
   function drawSelection(player) {
-    const panel = cardGroups[player].parentElement;
+    const panel=playerPanels[player];
     const slots = panel.querySelector('.tag-slots');
     slots.hidden = !enabled;
     if (!enabled) return;
     const lead = slots.querySelector('[data-slot="0"]');
     const reserve = slots.querySelector('[data-slot="1"]');
-    lead.textContent = 'Titular · ' + characters[picks[player]].name;
-    reserve.textContent = 'Reserva · ' + (characters[reserves[player]]?.name ?? 'Escolher');
+    for(const [button,kind,label] of [[lead,picks[player],'Titular'],[reserve,reserves[player],'Reserva']]){
+      const image=button.querySelector('img');
+      const fighter=characters[kind];
+      if(fighter && image.getAttribute('src')!==fighter.portrait)image.src=fighter.portrait;
+      image.hidden=!fighter;
+      button.querySelector('.slot-text').textContent=label+' · '+(fighter?.name ?? 'Escolher');
+    }
+    if(!locked[player])panel.querySelector('.confirm').textContent=selectionSlots[player]===0 ? 'Confirmar titular' : 'Confirmar dupla';
     [lead, reserve].forEach((button, index) => {
-      button.disabled = locked[player];
+      button.disabled=locked[player] || Boolean(online && player!==Number(online.role==='guest'));
       button.setAttribute('aria-pressed', String(selectionSlots[player] === index));
     });
   }

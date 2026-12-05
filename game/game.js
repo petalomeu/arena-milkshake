@@ -340,7 +340,8 @@ const specials = [['Matador de Onça','Foon'],['Abraço Down','Gorfinho de Moran
 const picks = [0,1];
 specials.push([furtiva.name,lilKang.name]);
 const locked = [false,false];
-const cardGroups = [...document.querySelectorAll('.fighter-cards')];
+const fighterGrid=document.querySelector('.fighter-cards');
+const playerPanels=[...document.querySelectorAll('.player-panel')];
 const stageCards = [...document.querySelectorAll('.stage-card')];
 const visibleHeadGrowth=[0,0];
 let fighters, effects, time, phase, banner, last, embrace, audio, reaction, reactionStarted, waitingForPedro;
@@ -957,49 +958,68 @@ function classicPadInput(player,action,down){
   if(index!==undefined)classicInput.set(player,roster[player].keys[index],down,'pad:'+action);
 }
 let selectionPlayer=0;
+function selectionOwner(){
+  return online ? Number(online.role==='guest') : locked[selectionPlayer] && !locked[1-selectionPlayer] ? 1-selectionPlayer : selectionPlayer;
+}
+function focusChampion(player){
+  fighterGrid.children[tagTeam.highlighted(player)]?.focus({preventScroll:true});
+}
+function paintSharedRoster(){
+  const user=selectionOwner();
+  [...fighterGrid.children].forEach((card,kind)=>{
+    for(let player=0;player<2;player++){
+      const lead=picks[player]===kind,reserve=tagTeam.enabled && tagTeam.reserves[player]===kind;
+      const marker=card.querySelector('.pick-marker.p'+(player+1));
+      card.toggleAttribute('data-p'+(player+1),lead || reserve);
+      marker.hidden=!(lead || reserve);
+      marker.textContent='P'+(player+1)+(reserve ? ' R' : '');
+    }
+    const active=kind===tagTeam.highlighted(user);
+    card.setAttribute('aria-pressed',String(active));
+    card.tabIndex=active ? 0 : -1;
+  });
+  if(typeof arenaUI!=='undefined')arenaUI.selectionStatus(user);
+}
+function stepChampion(player,direction){
+  if(locked[player])return;
+  const columns=getComputedStyle(fighterGrid).gridTemplateColumns.split(' ').length || 4;
+  const delta={left:-1,right:1,up:-columns,down:columns}[direction];
+  let next=(tagTeam.highlighted(player)+characters.length+delta)%characters.length;
+  if(tagTeam.enabled && tagTeam.selectionSlots[player]===1 && next===picks[player]){
+    next=(next+characters.length+Math.sign(delta))%characters.length;
+  }
+  chooseFighter(player,next);
+  focusChampion(player);
+}
 function navigateSelection(e){
-  const arrows=['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'];
   if(e.repeat || e.altKey || e.ctrlKey || e.metaKey)return;
-  const direction=arrows.indexOf(e.code),target=e.target;
-  const toolbar=phase==='characters'
-    ? [...document.querySelectorAll('#characters .match-menu button, #characters .match-menu select')].filter(item=>!item.disabled)
-    : [];
-  if(direction>=0 && toolbar.includes(target)){
+  const direction={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.code];
+  if(e.code==='Escape'){
     e.preventDefault();
-    if(direction<2)toolbar[(toolbar.indexOf(target)+toolbar.length+(direction===0 ? -1 : 1))%toolbar.length].focus();
-    else if(direction===2)cardGroups[selectionPlayer].children[tagTeam.highlighted(selectionPlayer)].focus();
+    if(phase==='stages')returnToSelection();
+    else if(typeof arenaUI!=='undefined')arenaUI.back();
     return;
   }
   if(phase==='stages'){
-    if(e.code==='Escape'){e.preventDefault();returnToSelection();return;}
-    if(e.code==='Enter' && target?.closest?.('.stage-card')){e.preventDefault();start.click();return;}
-    if(direction<0 || online?.role==='guest')return;
+    if(online?.role==='guest')return;
+    if(e.code==='Enter' && e.target?.closest?.('.stage-card')){e.preventDefault();start.click();return;}
+    if(!direction)return;
     e.preventDefault();
-    if(direction===2){stageCards[stageIndex].focus({preventScroll:true});return;}
-    if(direction===3){start.focus();return;}
-    const index=(stageIndex+stages.length+(direction===0 ? -1 : 1))%stages.length;
+    if(direction==='down'){start.focus();return;}
+    const index=(stageIndex+stages.length+(direction==='left' ? -1 : direction==='right' ? 1 : 0))%stages.length;
     stageCards[index].click();
     stageCards[index].focus({preventScroll:true});
-    stageCards[index].parentElement.scrollLeft=stageCards[index].offsetLeft-stageCards[0].offsetLeft;
     return;
   }
-  if(direction<0 && (e.code!=='Enter' || !target?.closest?.('.fighter-card')))return;
-  const owner=online ? Number(online.role==='guest') : null;
-  let player=owner ?? cardGroups.findIndex(group=>group.parentElement.contains?.(target));
-  if(player<0)player=selectionPlayer;
-  e.preventDefault();
-  if(e.code==='Enter'){confirmFighter(player);return;}
-  if(locked[player])return;
-  const group=cardGroups[player];
-  const columns=getComputedStyle(group).gridTemplateColumns.split(' ').length || 4;
-  const current=tagTeam.highlighted(player);
-  if(direction===3 && current+columns>=characters.length && toolbar.length){toolbar[0].focus();return;}
-  const delta=[-1,1,-columns,columns][direction];
-  const next=(current+characters.length+delta)%characters.length;
-  chooseFighter(player,next);
-  group.children[next].focus({preventScroll:true});
+  const player=selectionOwner();
+  if(e.code==='Enter' && e.target?.closest?.('.fighter-card')){
+    e.preventDefault();confirmFighter(player);
+  }else if(direction){
+    e.preventDefault();stepChampion(player,direction);
+  }
 }
 document.addEventListener('keydown',e => {
+  if(typeof arenaUI!=='undefined' && arenaUI.frontActive())return;
   if(usesCombat2() && phase==='fight'){combat2.keyboard(e,true);return;}
   if(e.target?.matches?.('input,select,textarea,[contenteditable]'))return;
   if(phase==='characters' || phase==='stages'){
@@ -1023,7 +1043,7 @@ document.addEventListener('keydown',e => {
       e.preventDefault();
       if (phase === 'characters') {
         if (command === 2) confirmFighter(player);
-        else if (!locked[player]) chooseFighter(player,(tagTeam.highlighted(player)+characters.length+(command ? 1 : -1))%characters.length);
+        else stepChampion(player,command ? 'right' : 'left');
       } else if (command === 2) {
         start.click();
       } else {
@@ -1054,15 +1074,19 @@ window.addEventListener('blur',() => {
 function chooseFighter(player,kind) {
   if (locked[player] || !characters[kind] || (online && player !== Number(online.role === 'guest'))) return;
   selectionPlayer=player;
+  const previous=tagTeam.highlighted(player);
   if(!tagTeam.choose(player,kind))return;
   paintPick(player);
+  if(previous!==kind && typeof arenaUI!=='undefined')arenaUI.cue(false);
   if (online) sendOnline({type:'pick',kind:picks[player],reserve:tagTeam.enabled ? tagTeam.reserves[player] : null});
 }
 function paintPick(player) {
   const kind = tagTeam.highlighted(player);
-  const preview=cardGroups[player].parentElement.querySelector('.champion-preview');
-  preview.querySelector('img').src=characters[kind].portrait || sprites[kind].idle[0].src;
-  preview.querySelector('img').alt=characters[kind].name;
+  const preview=playerPanels[player].querySelector('.champion-preview');
+  const art=preview.querySelector('img');
+  if(typeof arenaUI!=='undefined')arenaUI.preview(art,kind);
+  else art.src=sprites[kind].idle[0].src;
+  art.alt=characters[kind].name;
   preview.querySelector('strong').textContent=characters[kind].name;
   const specialList=preview.querySelector('p');
   const badges=[];
@@ -1085,28 +1109,32 @@ function paintPick(player) {
   }));
   specialList.replaceChildren(...badges);
 
-  [...cardGroups[player].children].forEach((card,i) => card.setAttribute('aria-pressed',String(i===kind)));
+  paintSharedRoster();
   tagTeam.drawSelection(player);
 }
 function confirmFighter(player) {
   if (online && player !== (online.role === 'host' ? 0 : 1)) return;
-  if(tagTeam.enabled && !locked[player] && !tagTeam.validReserve(tagTeam.reserves[player],picks[player])){
+  selectionPlayer=player;
+  if(tagTeam.enabled && !locked[player] && (tagTeam.selectionSlots[player]===0 || !tagTeam.validReserve(tagTeam.reserves[player],picks[player]))){
     tagTeam.selectionSlots[player]=1;
     paintPick(player);
-    cardGroups[player].children[(picks[player]+1)%characters.length].focus({preventScroll:true});
+    if(typeof arenaUI!=='undefined')arenaUI.cue(true);
+    focusChampion(player);
     return;
   }
   locked[player] = !locked[player];
+  if(typeof arenaUI!=='undefined')arenaUI.cue(true);
   if (online) sendOnline({type:'ready',ready:locked[player],rules2:typeof combat2!=='undefined',tag:tagTeam.enabled,
     kind:picks[player],reserve:tagTeam.reserves[player]});
   paintConfirmation(player);
   if(!online && locked[player] && !locked[1-player]){
     selectionPlayer=1-player;
-    cardGroups[selectionPlayer].children[picks[selectionPlayer]].focus({preventScroll:true});
+    paintSharedRoster();
+    focusChampion(selectionPlayer);
   }
 }
 function paintConfirmation(player) {
-  const panel = cardGroups[player].parentElement;
+  const panel = playerPanels[player];
   if (locked[player]) {
     for(const kind of tagTeam.enabled ? [picks[player],tagTeam.reserves[player]] : [picks[player]]){
       loadRosterHD(kind);
@@ -1116,66 +1144,75 @@ function paintConfirmation(player) {
     }
   }
   panel.querySelector('.confirm').textContent = locked[player] ? 'Alterar escolha' : tagTeam.enabled ? 'Confirmar dupla' : cpu.active && player===1 ? 'Confirmar oponente' : 'Confirmar campeão';
-  [...cardGroups[player].children].forEach(card => {card.disabled=locked[player]});
+  panel.querySelector('.confirm').disabled=Boolean(online && player!==Number(online.role==='guest'));
+  paintSharedRoster();
   tagTeam.drawSelection(player);
   if (locked.every(Boolean)) {
     phase='stages';
     characterScreen.hidden=true;
     stageScreen.hidden=false;
     chooseStage(stageIndex);
-    stageCards[stageIndex].focus();
-    start.disabled = online?.role === 'guest';
+    const guest=online?.role==='guest';
+    stageCards.forEach(card=>{card.disabled=guest;});
+    stageCards[stageIndex].focus({preventScroll:true});
+    start.disabled=guest;
+    if(typeof arenaUI!=='undefined')arenaUI.show('stages');
   }
 }
-cardGroups.forEach((group,player) => {
+playerPanels.forEach((panel,player)=>{
+  const confirm=panel.querySelector('.confirm');
   const preview=document.createElement('div');
   preview.className='champion-preview';
   const art=document.createElement('img');
+  art.className='preview-art';
   art.alt='';
   const info=document.createElement('div');
-  const label=document.createElement('span');
-  label.className='preview-label';
-  label.textContent='Campeão em destaque';
-  info.append(label,document.createElement('strong'),document.createElement('p'));
+  info.append(document.createElement('strong'),document.createElement('p'));
   preview.append(art,info);
-  group.before(preview);
   const slots=document.createElement('div');
   slots.className='tag-slots';
   slots.hidden=true;
   for(const slot of [0,1]){
     const button=document.createElement('button');
     button.type='button';
-    button.className='secondary';
-    button.setAttribute('data-slot',String(slot));
+    button.dataset.slot=String(slot);
+    const portrait=document.createElement('img');
+    portrait.alt='';
+    const label=document.createElement('span');
+    label.className='slot-text';
+    button.append(portrait,label);
     button.onclick=()=>{
       selectionPlayer=player;
       tagTeam.selectionSlots[player]=slot;
       paintPick(player);
+      focusChampion(player);
     };
     slots.append(button);
   }
-  group.before(slots);
-
-  characters.forEach((character,kind) => {
-    const card = document.createElement('button');
-    card.type='button';
-    card.className='fighter-card';
-    card.style.setProperty('--accent',character.color);
-    const portrait=document.createElement('img');
-    portrait.src=character.portrait || sprites[kind].idle[0].src;
-    portrait.alt='';
-    const label=document.createElement('span');
-    label.textContent=character.name;
-    card.append(portrait,label);
-    if (character.subtitle) {
-      const subtitle=document.createElement('small');
-      subtitle.textContent=character.subtitle;
-      card.append(subtitle);
-    }
-    card.onclick=()=>chooseFighter(player,kind);
-    group.append(card);
-  });
-  group.parentElement.querySelector('.confirm').onclick=()=>confirmFighter(player);
+  confirm.before(preview,slots);
+  confirm.onclick=()=>confirmFighter(player);
+});
+characters.forEach((character,kind)=>{
+  const card=document.createElement('button');
+  card.type='button';
+  card.className='fighter-card';
+  card.title=character.name;
+  const portrait=document.createElement('img');
+  portrait.src=character.portrait || sprites[kind].idle[0].src;
+  portrait.alt='';
+  const label=document.createElement('span');
+  label.className='fighter-label';
+  label.textContent=character.name;
+  card.append(portrait,label);
+  for(const player of [1,2]){
+    const marker=document.createElement('span');
+    marker.className='pick-marker p'+player;
+    marker.hidden=true;
+    marker.setAttribute('aria-hidden','true');
+    card.append(marker);
+  }
+  card.onclick=()=>chooseFighter(selectionOwner(),kind);
+  fighterGrid.append(card);
 });
 function chooseStage(index) {
   if(!Number.isInteger(index) || !stages[index])return;
@@ -1187,6 +1224,7 @@ function chooseStage(index) {
 }
 stageCards.forEach((card,i)=>{card.onclick=()=>{
   if (online?.role === 'guest') return;
+  if(i!==stageIndex && typeof arenaUI!=='undefined')arenaUI.cue(false);
   chooseStage(i);
   if (online) sendOnline({type:'stage',index:i});
 }});
@@ -1207,17 +1245,18 @@ function showCharacters() {
   controls.hidden=true;
   document.querySelector('#guard-tip').hidden=true;
   document.querySelector('#fight-actions').hidden=true;
-  cardGroups.forEach((group,player)=>{
-    locked[player]=false;
-    [...group.children].forEach(card=>{card.disabled=false});
-    group.parentElement.querySelector('.confirm').textContent=tagTeam.enabled ? 'Confirmar dupla' : cpu.active && player===1 ? 'Confirmar oponente' : 'Confirmar campeão';
+  locked.fill(false);
+  selectionPlayer=Number(online?.role==='guest');
+  playerPanels.forEach((panel,player)=>{
+    const button=panel.querySelector('.confirm');
+    button.disabled=Boolean(online && player!==Number(online.role==='guest'));
+    button.textContent=tagTeam.enabled ? 'Confirmar titular' : cpu.active && player===1 ? 'Confirmar oponente' : 'Confirmar campeão';
     paintPick(player);
-    group.parentElement.hidden=Boolean(online && player !== (online.role === 'host' ? 0 : 1));
   });
   resetCPU();
   updateModeUI();
-  selectionPlayer=Number(online?.role==='guest');
-  cardGroups[selectionPlayer].children[picks[selectionPlayer]].focus({preventScroll:true});
+  if(typeof arenaUI!=='undefined')arenaUI.selection();
+  else focusChampion(selectionPlayer);
 }
 function setMatchFormat(enabled, broadcast=true) {
   tagTeam.setEnabled(enabled);
@@ -1282,6 +1321,7 @@ function startFight() {
     online.specialPaint=null;
     online.finalSent=false;
   }
+  if(typeof arenaUI!=='undefined')arenaUI.versus();
   canvas.focus({preventScroll:true});
 };
 
@@ -1309,9 +1349,7 @@ function updateModeUI(){
   document.querySelector('#fighter-heading').textContent=tagTeam.enabled ? 'Escolha sua dupla' : 'Escolha seu campeão';
   const mode=online ? 'Duelo online' : cpu.active ? 'Contra a máquina' : '2 jogadores locais';
   document.querySelector('.mode-chip').textContent=tagTeam.enabled ? mode+' · Duplas' : mode;
-  const panel=cardGroups[1].parentElement;
-  panel.querySelector('h3').textContent=cpu.active && !online ? 'Máquina · CPU' : 'Player 2';
-  panel.querySelector('.player-help').textContent=cpu.active && !online ? 'Escolha o oponente da máquina' : 'Setas para escolher · Enter para confirmar';
+  playerPanels[1].querySelector('h3').textContent=cpu.active && !online ? 'Máquina · CPU' : 'Player 2';
   document.querySelector('.selection-heading p').textContent=tagTeam.enabled ? 'Escolha um titular e uma reserva diferentes para cada lado.' : cpu.active && !online ? 'Escolha seu campeão e o adversário da máquina. Confirme os dois para escolher a arena.' : 'Selecione um personagem, confira os golpes especiais e confirme para avançar.';
   document.querySelector('.cpu-help').hidden=!(cpu.active && !online);
 }
@@ -3552,13 +3590,44 @@ function fighter(a,pressed = keys) {
   }
 }
 
+function hudPlate(x,y,width,height,slant,background,fill,fraction=1,reverse=false){
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(x+slant,y);
+  ctx.lineTo(x+width,y);
+  ctx.lineTo(x+width-slant,y+height);
+  ctx.lineTo(x,y+height);
+  ctx.closePath();
+  ctx.clip();
+  rect(x,y,width,height,background);
+  if(fill && fraction>0){
+    const span=width*Math.min(1,fraction);
+    const start=reverse ? x+width-span : x;
+    rect(start,y,span,height,fill);
+    rect(start,y,span,2,'#ffffff60');
+  }
+  ctx.restore();
+}
+function hudHeading(label,x,y,size,color,align,maxWidth){
+  ctx.save();
+  ctx.font='800 '+size+'px "Barlow Condensed","Arial Narrow",sans-serif';
+  ctx.fillStyle=color;
+  ctx.textAlign=align;
+  ctx.textBaseline='alphabetic';
+  ctx.fillText(label,x,y,maxWidth);
+  ctx.restore();
+}
 function hud() {
+  hudPlate(429,14,102,62,9,'#160d269e');
+  hudPlate(435,14,90,2,1,'#e6b579');
   const bench=online?.role==='guest' ? online.tagStatus ?? tagTeam.status() : tagTeam.status();
   fighters.forEach((a,i) => {
     const left=i ? 562 : 38;
-    text(a.name+(cpu.active && !online && i===1 ? ' · CPU' : ''),i ? 922 : 38,35,22,a.color,i ? 'right' : 'left');
-    rect(left,47,360,19,'#1a1123');
-    rect(left+(i ? 360*(1-a.hp/100) : 0),47,360*a.hp/100,19,a.color);
+    const teamColor=i ? '#9bbdff' : '#ffce77';
+    hudPlate(left,16,360,50,9,'#100c1ab0');
+    hudHeading((a.name+(cpu.active && !online && i===1 ? ' · CPU' : '')).toUpperCase(),
+      i ? 914 : 47,38,23,teamColor,i ? 'right' : 'left',335);
+    hudPlate(left,47,360,18,9,'#382543',teamColor,a.hp/100,i===1);
     if(bench?.[i] && characters[bench[i].kind]){
       const reserve=bench[i], reserveStyle=championStyles[reserve.kind];
       const y=139, width=165;
@@ -3609,7 +3678,7 @@ function hud() {
     });
   });
   const total=Math.ceil(time);
-  text(Math.floor(total/60)+':'+String(total%60).padStart(2,'0'),480,65,36);
+  hudHeading(Math.floor(total/60)+':'+String(total%60).padStart(2,'0'),480,62,45,'#fff0cb','center',82);
 }
 
 function advanceOnlineHost() {
@@ -3683,6 +3752,7 @@ function frame(now) {
   const frameElapsed=(now-(last ?? now))/1000;
   const dt=Math.min(.033,frameElapsed);
   last=now;
+  if(typeof arenaUI!=='undefined')arenaUI.sync();
   if(measureDuel){
     const measured=fx.performanceEnabled();
     measureDuel(measured,phase,frameElapsed,measured ? fx.stats() : null,measured && !online && typeof combat2!=='undefined' && combat2.isPaused());
@@ -4231,6 +4301,7 @@ function leaveOnline(text,notify=true) {
   document.querySelector('#network-status').textContent='';
   start.disabled=false;
   showCharacters();
+  if(session && typeof arenaUI!=='undefined')arenaUI.show('online');
 }
 
 function onlineSnapshot(session){
@@ -4404,6 +4475,7 @@ async function syncRoom(session) {
 }
 
 async function openRoom(role,code) {
+  if(typeof arenaUI!=='undefined')arenaUI.show('online');
   activateAudio();
   cpu.active=false;resetCPU();
   if(online) leaveOnline('');
@@ -4415,6 +4487,7 @@ async function openRoom(role,code) {
     const data=await roomRequest(role==='host' ? 'create' : 'join',{code},AbortSignal.any([session.abort.signal,AbortSignal.timeout(8000)]));
     if(online!==session) return;
     Object.assign(session,data);
+    if(typeof arenaUI!=='undefined')arenaUI.room();
     if(role==='host') roomStatus.textContent='Código '+session.code+' · Envie ao Player 2 e aguarde.';
     connectRealtime(session);
   } catch(error) {

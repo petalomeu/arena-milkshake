@@ -9,7 +9,7 @@ const arenaGamepad = (()=>{
   const enabledInput=document.querySelector('#xbox-enabled');
   const profileInput=document.querySelector('#controller-profile');
   const devices=new Map();
-  let enabled=true, previousPhase, previousOnline, previousMode;
+  let enabled=true, previousPhase, previousOnline, previousMode, previousView;
   try{
     enabled=localStorage.getItem('arena-xbox')!=='off';
     const profile=localStorage.getItem('arena-controller-profile');
@@ -52,12 +52,13 @@ const arenaGamepad = (()=>{
     return y<0 ? 'kick1' : 'kick2';
   }
 
-  function selectionInput(player,buttons,pressed,direction,state){
+  function selectionInput(player,buttons,pressed,direction,state,soloPad){
     const canStart=!online || online.role==='host';
     const now=performance.now();
     const repeat=direction && (direction!==state.direction || now>=state.nextMove);
     if(repeat)state.nextMove=now+(direction===state.direction ? 115 : 290);
     state.direction=direction;
+    if(typeof arenaUI!=='undefined' && arenaUI.pad(repeat ? direction : null,pressed(xbox.a)||pressed(xbox.menu),pressed(xbox.b)))return;
     if(phase==='stages'){
       if(pressed(xbox.b)){returnToSelection();return;}
       if(!canStart)return;
@@ -65,15 +66,15 @@ const arenaGamepad = (()=>{
       if(repeat){
         const index=(stageIndex+stages.length+(direction==='left' || direction==='up' ? -1 : 1))%stages.length;
         stageCards[index].click();stageCards[index].focus({preventScroll:true});
-        stageCards[index].scrollIntoView({block:'nearest',inline:'nearest'});
       }
       return;
     }
-    if(cpu.active)player=locked[0] ? 1 : 0;
+    if(!online && (cpu.active || soloPad))player=selectionOwner();
     if(pressed(xbox.b)){
       const back=cpu.active && player===1 && !locked[1] ? 0 : player;
       if(locked[back])confirmFighter(back);
       else if(tagTeam.enabled && tagTeam.selectionSlots[back]===1){tagTeam.selectionSlots[back]=0;paintPick(back);}
+      else if(typeof arenaUI!=='undefined')arenaUI.back();
       return;
     }
     if(locked[player])return;
@@ -82,16 +83,7 @@ const arenaGamepad = (()=>{
     }
     if(pressed(xbox.a) || pressed(xbox.menu)){confirmFighter(player);return;}
     if(!repeat)return;
-    const group=cardGroups[player];
-    const columns=getComputedStyle(group).gridTemplateColumns.split(' ').length || 4;
-    const step={left:-1,right:1,up:-columns,down:columns}[direction];
-    let next=(tagTeam.highlighted(player)+characters.length+step)%characters.length;
-    if(tagTeam.enabled && tagTeam.selectionSlots[player]===1 && next===picks[player]){
-      next=(next+characters.length+(step<0 ? -1 : 1))%characters.length;
-    }
-    chooseFighter(player,next);
-    const card=group.children[next];
-    card.focus({preventScroll:true});card.scrollIntoView({block:'nearest',inline:'nearest'});
+    stepChampion(player,direction);
   }
 
   function fightInput(state,buttons,pressed,horizontal,vertical,rx,ry){
@@ -142,9 +134,10 @@ const arenaGamepad = (()=>{
     const mode=online ? online.role : cpu.active ? 'cpu' : 'local';
     const players=online ? [Number(online.role==='guest')] : cpu.active ? [0] : [0,1];
     const standard=connected.filter(pad=>pad.mapping==='standard');
+    const view=typeof arenaUI!=='undefined' ? arenaUI.screen() : phase;
     if(mode!==previousMode || online!==previousOnline){releaseAll();devices.clear();}
-    else if(phase!==previousPhase)releaseAll();
-    previousPhase=phase;previousOnline=online;previousMode=mode;
+    else if(phase!==previousPhase || view!==previousView)releaseAll();
+    previousView=view;previousPhase=phase;previousOnline=online;previousMode=mode;
     for(const [index,state] of devices){
       if(!standard.some(pad=>pad.index===index)){release(state);devices.delete(index);}
     }
@@ -172,9 +165,9 @@ const arenaGamepad = (()=>{
       const rx=pad.axes[2] ?? 0,ry=pad.axes[3] ?? 0;
       if(!state.neutral){state.neutral=!buttons.some(Boolean) && !horizontal && !vertical &&
         (profile!=='playstation' || Math.hypot(rx,ry)<.35);continue;}
-      if(phase==='characters' || phase==='stages'){
+      if(phase==='characters' || phase==='stages' || (typeof arenaUI!=='undefined' && arenaUI.frontActive())){
         const direction=horizontal ? horizontal<0 ? 'left' : 'right' : vertical ? vertical<0 ? 'up' : 'down' : null;
-        selectionInput(state.player,buttons,pressed,direction,state);
+        selectionInput(state.player,buttons,pressed,direction,state,standard.length===1);
       }else if(phase==='fight')fightInput(state,buttons,pressed,horizontal,vertical,rx,ry);
       else if(phase==='end' && (!online || online.role==='host')){
         if(pressed(xbox.a) || pressed(xbox.menu))document.querySelector('#rematch').click();
