@@ -6,7 +6,7 @@ const arenaUI = (() => {
   const versusScreen=document.querySelector('#versus');
   const homeArt=document.querySelector('#home-idle');
   const motion=matchMedia('(prefers-reduced-motion: reduce)');
-  const previews=new Map();
+  const idleArt=new Map();
   const showcase=[0,13,1,2,14,15];
   const inputCode=document.querySelector('#room-code');
   const copyCode=document.querySelector('#copy-room');
@@ -33,32 +33,32 @@ const arenaUI = (() => {
     activateAudio();
     menuAudio=audio;
   }
+  function idleSprite(kind){
+    if(!idleArt.has(kind)){
+      // Orsi starts seated. Caleca's ready pose comes from his HD combat atlas.
+      const sprite=kind===9 ? orsiChair[0] : loadFrame(kind===3 ? '3-hd-menu-ready' : kind+'-hd-idle');
+      idleArt.set(kind,sprite);
+    }
+    return idleArt.get(kind);
+  }
   function preview(element,kind){
-    if(!element || !sprites[kind]?.idle?.length)return;
-    const old=previews.get(element);
-    if(old?.kind===kind)return;
-    const original=sprites[kind].idle.filter(frame=>frame?.src);
-    if(!original.length)return;
-    previews.set(element,{kind,frames:original,index:0});
-    element.src=original[0].src;
+    const sprite=idleSprite(kind);
+    if(element.src!==sprite.src)element.src=sprite.src;
   }
   function animatePortraits(){
     if(document.hidden || motion.matches)return;
-    for(const [element,entry] of previews){
-      if(screen==='home' ? element!==homeArt : screen!=='characters' || element===homeArt)continue;
-      if(entry.frames.length<2)continue;
-      entry.index=(entry.index+1)%entry.frames.length;
-      const frame=entry.frames[entry.index];
-      if(frame.complete && frame.naturalWidth)element.src=frame.src;
-    }
     if(screen==='home' && performance.now()-lastAdvance>=6700){
-      featured=(featured+1)%showcase.length;
+      const next=(featured+1)%showcase.length;
+      const sprite=idleSprite(showcase[next]);
+      if(!sprite.complete || !sprite.naturalWidth)return;
+      featured=next;
       homePortrait();
     }
   }
   function homePortrait(){
     const kind=showcase[featured];
     preview(homeArt,kind);
+    idleSprite(showcase[(featured+1)%showcase.length]);
     document.querySelector('#home-champion-name').textContent=characters[kind].name;
     if(!motion.matches)homeArt.animate?.([{opacity:.28,transform:'translateX(14px)'},{opacity:1,transform:'none'}],{duration:380});
     lastAdvance=performance.now();
@@ -77,7 +77,7 @@ const arenaUI = (() => {
     for(const [key,view] of front)view.hidden=key!==next;
     versusScreen.hidden=next!=='versus';
     clearInterval(portraitTimer);portraitTimer=null;
-    if(next==='characters' || next==='home')portraitTimer=setInterval(animatePortraits,190);
+    if(next==='home')portraitTimer=setInterval(animatePortraits,250);
     if(next==='home')homePortrait();
   }
   function show(next){
@@ -108,7 +108,7 @@ const arenaUI = (() => {
   function versus(){
     [...versusScreen.querySelectorAll('.versus-side')].forEach((side,player)=>{
       const kind=picks[player];
-      side.querySelector('img').src=sprites[kind].idle[0].src;
+      preview(side.querySelector('img'),kind);
       side.querySelector('strong').textContent=characters[kind].name;
       const reserve=tagTeam.enabled && characters[tagTeam.reserves[player]];
       side.querySelector('small').textContent=reserve ? 'Reserva · '+reserve.name : '';

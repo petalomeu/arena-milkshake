@@ -1085,7 +1085,6 @@ function paintPick(player) {
   const preview=playerPanels[player].querySelector('.champion-preview');
   const art=preview.querySelector('img');
   if(typeof arenaUI!=='undefined')arenaUI.preview(art,kind);
-  else art.src=sprites[kind].idle[0].src;
   art.alt=characters[kind].name;
   preview.querySelector('strong').textContent=characters[kind].name;
   const specialList=preview.querySelector('p');
