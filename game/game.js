@@ -2966,7 +2966,9 @@ const schoolArena=new Image();
 schoolArena.src='stage-adelia.webp';
 
 const arenaFrames=new Map();
-const composedArenaFrames=new WeakMap();
+const composedArenaFrames=new Map();
+const combatHeight=typeof combatView==='undefined' ? 500 : combatView.config.height;
+const fallbackView={scale:1,x:0,y:0,floor:ground,pan:0};
 const paintedFlags={
   ure:[[28,164,132,61],[768,165,150,59]],
   fazenda:[[55,62,42,79],[862,62,48,79]],
@@ -2977,16 +2979,43 @@ function loadArenaFrames(id) {
   if(!arenaFrames.has(id))arenaFrames.set(id,[1,2].map(index=>loadFrame('stage-'+id+'-mov-'+index)));
   return arenaFrames.get(id);
 }
-function composedArenaFrame(base,patch) {
-  if(composedArenaFrames.has(patch))return composedArenaFrames.get(patch);
+function composedArenaFrame(base,patch,quality) {
+  const distant=quality==='high' || quality==='ultra';
+  const resolution=quality==='low' ? 960 : 1280;
+  const key=(patch?.src ?? base.src)+resolution+Number(distant);
+  if(composedArenaFrames.has(key))return composedArenaFrames.get(key);
   const frame=document.createElement('canvas');
-  frame.width=base.naturalWidth;
-  frame.height=base.naturalHeight;
+  const scale=Math.min(1,resolution/base.naturalWidth);
+  frame.width=Math.round(base.naturalWidth*scale);
+  frame.height=Math.round(base.naturalHeight*scale);
   const paint=frame.getContext('2d');
   if(!paint?.drawImage)return base;
+  const grade='brightness(85%) saturate(90%)';
+  paint.filter=patch ? 'none' : grade;
   paint.drawImage(base,0,0,frame.width,frame.height);
-  paint.drawImage(patch,0,0,frame.width,frame.height);
-  composedArenaFrames.set(patch,frame);
+  if(patch){
+    // The lighting grade is applied once to the combined scene so translucent patches blend with the base.
+    paint.drawImage(patch,0,0,frame.width,frame.height);
+    paint.filter=grade;
+    paint.drawImage(frame,0,0);
+  }
+  paint.filter='none';
+  if(distant){
+    const far=document.createElement('canvas');far.width=frame.width;far.height=Math.ceil(frame.height*.65);
+    const layer=far.getContext('2d');
+    layer.filter='blur(1.8px)';layer.drawImage(frame,0,0);
+    layer.filter='none';layer.globalCompositeOperation='destination-in';
+    const mask=layer.createLinearGradient(0,0,0,far.height);
+    mask.addColorStop(0,'#000d');mask.addColorStop(.66,'#000a');mask.addColorStop(1,'#0000');
+    layer.fillStyle=mask;layer.fillRect(0,0,far.width,far.height);
+    paint.drawImage(far,0,0);
+  }
+  const vignette=paint.createRadialGradient(frame.width*.50,frame.height*.50,frame.width*.25,
+    frame.width*.50,frame.height*.50,frame.width*.61);
+  vignette.addColorStop(0,'#0c081300');vignette.addColorStop(1,'#0c081335');
+  paint.fillStyle=vignette;paint.fillRect(0,0,frame.width,frame.height);
+  if(composedArenaFrames.size>=8)composedArenaFrames.delete(composedArenaFrames.keys().next().value);
+  composedArenaFrames.set(key,frame);
   return frame;
 }
 function stageReaction(id) {
@@ -3012,7 +3041,7 @@ function movePaintedFlag(image,[x,y,w,h],clock,amplitude) {
       x+joint+motion,row,w-joint-motion,slice);
   }
 }
-function arena(quality,pan) {
+function arena(quality,view) {
   const adelia=inAdelia();
   const id=adelia ? 'adelia' : arenaProfiles[stageIndex].id;
   const image=adelia ? schoolArena : stages[stageIndex];
@@ -3022,24 +3051,23 @@ function arena(quality,pan) {
     const cheering=phase==='end' || effects.some(e=>e.kind==='victim-impact');
     const strength=reduceMotion.matches ? .42 : 1;
     const rate=(reaction || cheering ? 5 : 3.1)*(reduceMotion.matches ? .65 : 1);
-    const step=[0,1,2,1][Math.floor(clock*rate)%4];
-    const patch=loadArenaFrames(id)[step-1];
-    const frame=readyImage(patch) ? composedArenaFrame(image,patch) : image;
-    const depth=quality==='low' || reduceMotion.matches ? 0 : .027;
-    ctx.save();ctx.translate(480-pan*depth,ground);ctx.scale(1+depth,1+depth);ctx.translate(-480,-ground);
+    const step=quality==='low' ? 0 : [0,1,2,1][Math.floor(clock*rate)%4];
+    const patch=step ? loadArenaFrames(id)[step-1] : null;
+    const frame=composedArenaFrame(image,readyImage(patch) ? patch : null,quality);
+    const cover=Math.max(1.025,view.floor/ground,(combatHeight-view.floor)/(500-ground));
+    const travel=(cover-1)*480;
+    const pan=Math.max(-travel,Math.min(travel,view.pan*.22));
+    ctx.save();ctx.translate(480+pan,view.floor);ctx.scale(cover,cover);ctx.translate(-480,-ground);
     ctx.drawImage(frame,0,0,960,500);
     if(quality!=='low')paintedFlags[id]?.forEach((band,index)=>{
       movePaintedFlag(frame,band,clock*2.8+index*1.5,(reaction ? 12 : 6)*strength);
     });
     ctx.restore();
   }else{
-    rect(0,0,960,500,'#261b38');
-    rect(0,ground,960,500-ground,'#493047');
+    rect(0,0,960,combatHeight,'#261b38');
+    rect(0,view.floor,960,combatHeight-view.floor,'#493047');
   }
-  presentation?.scene(ctx,id,quality,pan,phase);
-  const shade=ctx.createLinearGradient(0,0,0,90);
-  shade.addColorStop(0,'#12091be3');shade.addColorStop(1,'#12091b00');
-  rect(0,0,960,90,shade);
+  presentation?.scene(ctx,id,quality,view.pan,phase);
 }
 
 
@@ -3414,7 +3442,7 @@ function fighter(a,pressed = keys,quality='high') {
     }
     ctx.translate(-a.x,-a.y);
   }
-  const rim=presentation?.rim(ctx,quality);
+  const rim=presentation?.rim(ctx,a,quality);
   if(pedroFrame && pedroAnimation.draw(ctx,pedroFrame,a.x,pedroResult ? ground : a.y-guardStep,a.face)){
     if(pedroIsCrying(a) && phase==='fight'){
       ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);
@@ -3587,7 +3615,7 @@ function fighter(a,pressed = keys,quality='high') {
   if (a.kind===13 && a.growthRead>0) text('CABEÇÃO +'+a.growthPercent+'%',a.x,headY-35,14,'#ffe686');
   if (embrace?.b === a) text('AGARRADO',a.x,headY-45,17,'#ffdb6f');
   if (a.stun && !a.guardNotice) text('✦  ✦  ✦',a.x,headY-45,20,'#ffdb6f');
-  if ((a.action && (special || a.v2?.attack?.directional)) || a.charge || a.v2?.escape) text(a.label,a.x,headY-59,15,a.color);
+  if (a.v2?.escape || !presentation && ((a.action && (special || a.v2?.attack?.directional)) || a.charge)) text(a.label,a.x,headY-59,15,a.color);
   if (a.label === 'GRANADA DE FUMAÇA' && a.action) {
     const progress = 1-a.action/.42;
     for (let i=0;i<7;i++) {
@@ -3635,11 +3663,11 @@ function drawDazzle() {
     if (!target.dazzle || (local!==null && local!==target.i)) continue;
     const intensity=Math.min(1,target.dazzle/.52);
     const opacity=intensity*(reduceMotion.matches || fx?.flashes()===false ? .17 : .94);
-    if (local!==null) rect(0,0,960,500,'rgba(255,255,255,'+opacity*.87+')');
+    if (local!==null) rect(-260,-260,1480,1020,'rgba(255,255,255,'+opacity*.87+')');
     const glow=ctx.createRadialGradient(target.x,target.y-100,20,target.x,target.y-100,local===null ? 330 : 960);
     glow.addColorStop(0,'rgba(255,255,255,'+opacity+')');
     glow.addColorStop(1,'rgba(255,255,255,0)');
-    rect(0,0,960,500,glow);
+    rect(-260,-260,1480,1020,glow);
   }
 }
 function stopMatheusAudio() {
@@ -3661,13 +3689,13 @@ function resizeCombatCanvas(){
   if(!canvas.getBoundingClientRect || !ctx.setTransform)return;
   const displayWidth=combatCanvasWidth ?? canvas.getBoundingClientRect().width;
   if(!displayWidth)return;
-  const cap=fx?.renderDensity() ?? 2;
+  const cap=(fx?.renderDensity() ?? 2)*Math.sqrt(500/combatHeight);
   const density=Math.min(cap,Math.max(1,displayWidth/960*(window.devicePixelRatio || 1)));
-  const width=Math.round(960*density),height=Math.round(500*density);
+  const width=Math.round(960*density),height=Math.round(combatHeight*density);
   if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;ctx.imageSmoothingEnabled=true;}
   const smoothing=fx?.quality()==='ultra' ? 'high' : 'low';
   if(ctx.imageSmoothingQuality!==smoothing)ctx.imageSmoothingQuality=smoothing;
-  ctx.setTransform(width/960,0,0,height/500,0,0);
+  ctx.setTransform(width/960,0,0,height/combatHeight,0,0);
 }
 function frame(now) {
   if(typeof arenaGamepad!=='undefined')arenaGamepad.poll();
@@ -3704,13 +3732,14 @@ function frame(now) {
   const hp1=fighters[0].hp+(bench?.[0]?.hp ?? 0),hp2=fighters[1].hp+(bench?.[1]?.hp ?? 0);
   const winner=hp1===hp2 ? null : Number(hp2>hp1);
   const quality=fx?.quality() ?? 'high';
-  presentation?.tick(dt,phase,fighters,bench,winner);
+  presentation?.tick(dt,phase,fighters,bench,winner,specials);
   fx?.tick(Math.min(.12,frameElapsed),frameElapsed);
   fx?.observe(actors,phase,ground,{winner,moves:combat2.definitions,guarding:actors.map((actor,i)=>isDefending(actor,i===1 && online?.role==='guest' ? online.localKeys : keys)),
     sprite:a=>{const frames=sprites[a.kind][a.action ? 'punch' : 'run'];return frames?.[Math.floor(now/74)%frames.length];}});
   ctx.save();
-  const pan=fx?.camera(ctx,actors,ground,dt) ?? 0;
-  arena(quality,pan);
+  const view=fx?.camera(ctx,actors,ground,Math.min(.1,frameElapsed)) ?? fallbackView;
+  arena(quality,view);
+  ctx.translate(view.x,view.y);ctx.scale(view.scale,view.scale);
   fx?.backdrop(ctx);
   drawEffects('back');
   fx?.afterimages(ctx);
@@ -3730,8 +3759,8 @@ function frame(now) {
     const photo = reactions[Number(reaction)][reactionFrame(now-reactionStarted)];
     const color = reaction ? '#ffcf77' : '#cda3ff';
     if (photo.complete && photo.naturalWidth) {
-      rect(384,304,192,192,color);
-      ctx.drawImage(photo,387,307,186,186);
+      rect(384,combatHeight-196,192,192,color);
+      ctx.drawImage(photo,387,combatHeight-193,186,186);
     }
   }
   fx?.cost(performance.now()-renderAt);

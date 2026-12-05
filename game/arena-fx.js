@@ -27,7 +27,8 @@ const arenaFX = (()=>{
   }catch{}
   let atlas,gpu,heatBuffer,preparing=false,active=0,waveIndex=0,ghostIndex=0,clock=0,screen=null,cinema=null;
   let hitstopUntil=0,slowUntil=0,previousPhase,held=null,previousDraw=null,impactAudio,voiceAudio,stopVoiceAudio,seed=35,drawMs=0,peak=0,frameCost=0,headroom=0,overload=0,budget=1;
-  let zoom=1,offsetX=0,offsetY=0,framing=1,center=480;
+  let zoom=1,offsetX=0,offsetY=0,viewHeight=500;
+  const labView={scale:1,x:0,y:0,floor:392,pan:0};
   const limit=(value,min,max)=>Math.max(min,Math.min(max,value));
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function cell(kind,palette,shape){return (kind*2+palette)*kinds.length+Math.max(0,kinds.indexOf(shape));}
@@ -162,7 +163,7 @@ const arenaFX = (()=>{
     if(['land','dash','jump','guard'].includes(e.type) && s.trail>1)burst(e,e.type==='land' ? 'dust' : p.accent,Math.floor(s.burst*.27),.68);
     const mult=e.type==='step' ? .25 : ['jump','guard','whiff'].includes(e.type) ? .42 : e.type==='cast' ? .82 : 1;
     burst(e,shape,Math.floor(s.burst*mult*(.52+e.intensity*.24)),e.type==='step' ? .62 : 1);
-    if(['hit','counter','punish','block','finish','tag','land','cast'].includes(e.type))ring(e,e.type==='land' || shape==='quake');
+    if(['block','finish','tag','land','cast'].includes(e.type) || hit && e.intensity>=3)ring(e,e.type==='land' || shape==='quake');
     if(hit){
       const power=e.intensity*p.weight;
       if(!screen || power>=screen.power*.75 || clock-screen.at>.08)screen={...e,power,at:clock,heat:p.heat && e.slot>0};
@@ -210,7 +211,10 @@ const arenaFX = (()=>{
       move:kick ? 'kick' : 'punch'};
     emit(event);
     if(stage===1 && attack.signature)emit({...event,type:'combo'});
-    if(stage===1 && attack.directional==='ultimate')emit({...event,type:'land',y:a.y,intensity:4});
+    if(attack.directional==='ultimate'){
+      if(stage===0)cinema={...event,type:'ultimate',x:a.x,y:a.y-105,at:clock,length:.62};
+      if(stage===1)emit({...event,type:'land',y:a.y,intensity:4});
+    }
   }
   function observe(actors,phase,ground,options={}){
     if(!phases.includes(phase))return;
@@ -284,67 +288,50 @@ const arenaFX = (()=>{
     return actors;
   }
   function camera(ctx,actors,ground=392,dt=1/60){
-    zoom=1;offsetX=offsetY=0;
-    if(!settings.shake || reduced.matches)return 0;
-    const fight=actors?.length===2;
-    if(fight){
-      const a=actors[0],b=actors[1],gap=Math.abs(a.x-b.x);
-      const air=limit((ground-Math.min(a.y,b.y))/170,0,1);
-      const target=Math.min(1.44,960/(gap+205),1.42-.25*air);
-      const mid=(a.x+b.x)/2;
-      const ease=1-Math.exp(-dt*8);
-      framing+=(Math.max(1,target)-framing)*ease;
-      center+=(mid-center)*ease;
-      zoom=framing;
-    }
-    if(screen && settings.quality!=='low'){
+    let shakeX=0,shakeY=0,cue=0,focus=480;
+    if(screen && settings.shake && !reduced.matches && screen.intensity>=2 && settings.quality!=='low'){
       const t=(clock-screen.at)/(.11+screen.power*.028);
       if(t<1){
-        const force=(1-t)*screen.power*1.46;
-        offsetX=screen.face*Math.sin(t*19+1)*force;
-        offsetY=Math.sin(t*25)*force*.35;
-        zoom+=Math.sin(t*Math.PI)*Math.min(.026,screen.power*.006);
+        const force=(1-t)*screen.power*(screen.intensity>=3 ? 1.35 : .83);
+        shakeX=screen.face*Math.sin(t*19+1)*force;
+        shakeY=Math.sin(t*25)*force*.35;
       }
     }
-    let focus=center;
-    if(cinema && settings.quality!=='low'){
+    if(cinema && !reduced.matches && settings.quality!=='low'){
       const t=(clock-cinema.at)/cinema.length;
       if(t<1){
-        const cue=Math.sin(t*Math.PI),amplitude=cinema.intensity===4?.11:cinema.slot===2?.082:.045;
-        zoom+=cue*amplitude;
-        if(fight)focus+=(cinema.x-focus)*cue*.19;
-        else offsetX-=(cinema.x-480)*cue*.04;
-        offsetY-=(cinema.y-250)*cue*.026;
+        const amplitude=cinema.type==='finish' || cinema.type==='ultimate' ? .075 : cinema.slot===2 ? .046 : .029;
+        cue=Math.sin(t*Math.PI)*amplitude;
+        focus=cinema.x;
       }
     }
-    if(fight){
-      const gap=Math.abs(actors[0].x-actors[1].x);
-      zoom=Math.min(zoom,Math.max(1,960/(gap+154)));
-      const half=480/zoom;
-      const min=Math.min(actors[0].x,actors[1].x),max=Math.max(actors[0].x,actors[1].x);
-      focus=limit(focus,max+62-half,min-62+half);
-      const x=limit(focus,half,960-half);
-      const y=limit(ground-139/zoom,250/zoom,500-250/zoom);
-      offsetX=limit(offsetX+(480-x)*zoom,-480*(zoom-1),480*(zoom-1));
-      offsetY=limit(offsetY+(250-y)*zoom,-250*(zoom-1),250*(zoom-1));
-    }else{
-      zoom=1+Math.max(zoom-1,Math.abs(offsetX)/480,Math.abs(offsetY)/250);
+    if(actors?.length===2 && typeof combatView!=='undefined'){
+      viewHeight=combatView.config.height;
+      const view=combatView.update(actors,ground,dt,{cue,focus,shakeX,shakeY,reduced:reduced.matches});
+      zoom=view.scale;offsetX=view.x;offsetY=view.y;
+      return view;
     }
-    if(zoom!==1 || offsetX || offsetY){
-      ctx.translate(480+offsetX,250+offsetY);ctx.scale(zoom,zoom);ctx.translate(-480,-250);
-    }
-    return offsetX;
+    viewHeight=500;
+    zoom=1+Math.max(cue,Math.abs(shakeX)/480,Math.abs(shakeY)/250);
+    offsetX=(1-zoom)*480+shakeX-(focus-480)*cue*.45;
+    offsetY=(1-zoom)*250+shakeY;
+    if(zoom!==1 || offsetX || offsetY){ctx.translate(offsetX,offsetY);ctx.scale(zoom,zoom);}
+    Object.assign(labView,{scale:1,x:0,y:0,floor:ground,pan:0});
+    return labView;
   }
   function backdrop(ctx){
     if(!cinema || settings.quality==='low')return;
     const progress=(clock-cinema.at)/cinema.length;
     if(progress>=1)return;
-    ctx.fillStyle=`rgba(8,5,24,${Math.sin(progress*Math.PI)*.54})`;
-    ctx.fillRect(-30,-30,1020,560);
+    const power=Math.sin(progress*Math.PI);
+    const dramatic=cinema.type==='finish' || cinema.type==='ultimate';
+    ctx.fillStyle=`rgba(8,5,24,${power*(dramatic ? .46 : .17)})`;
+    ctx.fillRect(-260,-260,1480,1020);
     const profile=characterFXProfiles[cinema.kind];
     const aura=ctx.createRadialGradient(cinema.x,cinema.y,6,cinema.x,cinema.y,145+progress*55);
     aura.addColorStop(0,profile.primary+'77');aura.addColorStop(.55,profile.secondary+'22');aura.addColorStop(1,profile.primary+'00');
-    ctx.fillStyle=aura;ctx.fillRect(cinema.x-205,cinema.y-205,410,410);
+    ctx.save();ctx.globalAlpha=power*(settings.flashes ? 1 : .43);
+    ctx.fillStyle=aura;ctx.fillRect(cinema.x-205,cinema.y-205,410,410);ctx.restore();
   }
   function afterimages(ctx){
     if(presets[settings.quality].trail<2)return;
@@ -428,24 +415,27 @@ const arenaFX = (()=>{
         heatBuffer ??= document.createElement('canvas');
         if(heatBuffer.width!==128 || heatBuffer.height!==96){heatBuffer.width=128;heatBuffer.height=96;}
         const h=heatBuffer.getContext('2d');
-        const x=limit((screen.x-480)*zoom+480+offsetX-64,0,832),y=limit((screen.y-250)*zoom+250+offsetY-48,0,404);
+        const x=limit(screen.x*zoom+offsetX-64,0,832),y=limit(screen.y*zoom+offsetY-48,0,viewHeight-96);
         // Copy one small region, then displace strips without CPU pixel readback.
         h.clearRect(0,0,128,96);
-        h.drawImage(canvas,x*canvas.width/960,y*canvas.height/500,128*canvas.width/960,96*canvas.height/500,0,0,128,96);
+        h.drawImage(canvas,x*canvas.width/960,y*canvas.height/viewHeight,128*canvas.width/960,96*canvas.height/viewHeight,0,0,128,96);
         ctx.save();ctx.beginPath();ctx.ellipse(x+64,y+48,59,42,0,0,Math.PI*2);ctx.clip();ctx.globalAlpha=.68*(1-t);
         for(let row=0;row<96;row+=8)ctx.drawImage(heatBuffer,0,row,128,8,x+Math.sin(row*.18+clock*44)*(1-t)*5,y+row,128,8);
         ctx.restore();
       }
-      if(settings.flashes && t<.25){
-        ctx.fillStyle=`rgba(255,232,175,${Math.min(.14,screen.power*.037)*(1-t*4)})`;
-        ctx.fillRect(0,0,960,500);
+      if(settings.flashes && screen.intensity>=3 && t<.28){
+        const x=screen.x*zoom+offsetX,y=screen.y*zoom+offsetY,radius=42+screen.power*9;
+        const light=ctx.createRadialGradient(x,y,0,x,y,radius);
+        light.addColorStop(0,`rgba(255,232,193,${(1-t/.28)*.42})`);
+        light.addColorStop(1,'#ffe8c100');
+        ctx.fillStyle=light;ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
       }
     }
     for(const a of actors){
       const r=reactions[a.i];
       if(!r || clock-r.at>.45)continue;
       const t=(clock-r.at)/.45;
-      const x=(a.x-480)*zoom+480+offsetX,y=(a.y-250)*zoom+250+offsetY;
+      const x=a.x*zoom+offsetX,y=a.y*zoom+offsetY;
       ctx.save();ctx.globalAlpha=(1-t)*.8;ctx.strokeStyle=r.color;ctx.lineWidth=1.8;
       ctx.beginPath();ctx.ellipse(x,y+1,30+t*32,7+t*8,0,0,Math.PI*2);ctx.stroke();
       ctx.restore();
@@ -460,7 +450,8 @@ const arenaFX = (()=>{
   function clear(){
     stopVoiceAudio?.();
     active=waveIndex=ghostIndex=peak=0;screen=cinema=held=previousDraw=null;
-    hitstopUntil=slowUntil=0;previousPhase=undefined;framing=1;center=480;
+    hitstopUntil=slowUntil=0;previousPhase=undefined;
+    if(typeof combatView!=='undefined')combatView.reset();
     taunts.fill(0);captions.fill(null);reactions.fill(null);waves.forEach(w=>w.life=0);ghosts.forEach(g=>g.life=0);
     observers.forEach(o=>{o.kind=undefined;});
   }
