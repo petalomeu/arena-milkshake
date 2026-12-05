@@ -2968,7 +2968,7 @@ function updateKnockdowns(dt){
     if(a.saluteFor>0)a.saluteFor=Math.max(0,a.saluteFor-dt);
   }
   for(const b of fighters){
-    if(!b.hp || b.saluteAwarded || b.knockedFor<knockdownTiming.salute+knockdownTiming.rise)continue;
+    if(!b.hp || b.saluteAwarded || (b.knockedFor ?? 0)<knockdownTiming.salute+knockdownTiming.rise)continue;
     const a=fighters[1-b.i];
     if(!a.hp || a.y<ground || a.knockedFor || a.stun || a.tumble || a.action>.03 || a.v2?.attack || a.charge ||
       a.frozen || a.bedWalk || a.asleep || a.nap || a.guardBreak || embrace)continue;
