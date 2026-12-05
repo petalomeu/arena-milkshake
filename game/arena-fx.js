@@ -437,7 +437,7 @@ const arenaFX = (()=>{
       ? cue.type : a.hp>0 && a.hp<23 ? 'fatigue' : 'idle';
     const seconds=reacting ? clock-reactions[a.i].at : type==='fatigue' && (!matching || clock>=cue.until)
       ? (clock+a.i*.19)%1.10 : type==='idle' ? clock+a.i*.23 : matching ? clock-cue.started : 0;
-    return {type,variant:matching ? cue.variant : 0,...championAnimations.sample(a.kind,type,seconds,reduced.matches)};
+    return {type,seconds,variant:matching ? cue.variant : 0,...championAnimations.sample(a.kind,type,seconds,reduced.matches)};
   }
   function stats(){return {active,peak,cap:Math.floor(presets[settings.quality].cap*budget),backend:gpu && ['high','ultra'].includes(settings.quality) ? 'WebGL 2' : 'Canvas 2D',particlesMs:drawMs,renderMs:frameCost};}
   return {configure,prepare,settings:()=>({...settings}),stats,cost,sanitize,emit,tick,observe,poses,camera,backdrop,afterimages,trace,

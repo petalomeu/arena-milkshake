@@ -57,7 +57,8 @@ const pedroAnimation = (() => {
     }else if(gesture && poseSets[gesture.type]){
       key=gesture.type;
       if(key==='taunt')return gesture.index===0 || gesture.index>=6 ? 'idle-open' : poseSets.taunt[gesture.variant % 2 || 0];
-      index=key==='fatigue' ? Math.floor(ms/230)%4 : Math.min(2,Math.floor((gesture.index || 0)/2));
+      index=key==='fatigue' ? Math.floor(ms/230)%4
+        : key==='entry' ? Math.min(2,Math.floor((gesture.seconds || 0)/.68)) : Math.min(2,Math.floor((gesture.index || 0)/2));
       if(reduced)index=key==='victory' || key==='fatigue' ? 2 : 1;
     }else if(state==='walk' || state==='run' || state==='guard'){
       key=state;
