@@ -56,6 +56,7 @@ function stopMilkshakeAtTrimPoint() {
 clips.milk.addEventListener('timeupdate',stopMilkshakeAtTrimPoint);
 
 function playClip(name,broadcast=true) {
+  if(embeddedMoveDemo && !window.arenaMoveDemo?.audible())return;
   syncDeafnessAudio();
   if (broadcast && online?.role === 'host') sendOnline({type:'audio',name});
   const clip = clips[name];
@@ -329,6 +330,8 @@ const ground = 392;
 const knockdownTiming={hold:2.05,salute:1.08,rise:.22};
 const roundSeconds = 90;
 const dedewBabySeconds = 4;
+const sleepNapDuration=6;
+const orsiAscensionHP=40;
 const roster = [
   {name:'Pedro — Serjão Berranteiro',subtitle:'Campeão da Roça',portrait:'frames/0-portrait.png',passive:'Campeão da Roça: +30% de dano contra oponentes ou habilidades femininas; −30% no Adélia.', color:'#ffca72', crop:[105,165,390,415], keys:['KeyA','KeyD','KeyW','KeyS','KeyF','KeyG','KeyH','KeyR']},
   {name:'Milk Down', color:'#ff96ca', crop:[447,321,335,385], keys:['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','KeyJ','KeyK','KeyL','KeyU']}
@@ -349,6 +352,7 @@ const stageCards = [...document.querySelectorAll('.stage-card')];
 const visibleHeadGrowth=[0,0];
 let fighters, effects, time, phase, banner, last, embrace, audio, reaction, reactionStarted, waitingForPedro;
 let trainingConfig=null;
+const embeddedMoveDemo=window.parent!==window && new URLSearchParams(location.search).get('move-demo')==='1';
 const healthLimit=a=>a.maxHP ?? 100;
 const fx = typeof arenaFX==='undefined' ? null : arenaFX;
 const presentation=typeof combatPresentation==='undefined' ? null : combatPresentation;
@@ -625,7 +629,7 @@ function damageFighter(target,damage,playHurt=false) {
   const multiplier=target.v2 ? combat2.balance.damage : .55;
   target.hp=Math.max(trainingConfig?.life && !online ? 1 : 0,target.hp-damage*multiplier*(target.kind===1 && target.affection>0 ? .85 : 1));
   if(target.hp<before && (target.i===0 || target.i===1))presentation?.damage(target.i);
-  if (target.kind===9 && target.hp>0 && target.hp<=40 && !target.ascended) {
+  if (target.kind===9 && target.hp>0 && target.hp<=orsiAscensionHP && !target.ascended) {
     target.ascended=true;
   }
   if (!target.hp) {
@@ -858,7 +862,7 @@ function attack(a,b,slot,legacyBasic=false) {
       }
     } else {
       a.label='HORA DO COCHILO';
-      a.nap=6;
+      a.nap=sleepNapDuration;
       a.cloneX=Math.max(55,Math.min(905,a.x+a.face*76));
       a.y=ground;
       a.vx=a.vy=0;
@@ -1020,7 +1024,7 @@ function navigateSelection(e){
 document.addEventListener('keydown',e => {
   if(typeof arenaUI!=='undefined' && arenaUI.frontActive())return;
   if(e.code==='Escape' && !e.repeat && ['fight','end'].includes(phase)){e.preventDefault();combat2.setPaused(!combat2.isPaused());return;}
-  if(phase==='fight'){combat2.keyboard(e,true);return;}
+  if(phase==='fight'){if(!embeddedMoveDemo || window.arenaMoveDemo?.practicing())combat2.keyboard(e,true);return;}
   if(e.target?.matches?.('input,select,textarea,[contenteditable]'))return;
   if(phase==='characters' || phase==='stages'){
     navigateSelection(e);
@@ -1727,6 +1731,7 @@ function emitCombatFX(type, actor, target, intensity, slot=0, move='punch',damag
     y:point?.y ?? (target ? target.y-87 : actor.y-75),focusX:actor.x,focusY:actor.y-76,face:actor.face,intensity,slot,move,damage,combo,perfect,
     fixed:Boolean(actor.v2),maxHP:target ? healthLimit(target) : undefined,zone:point?.zone,back:point?.back});
   if(!event)return;
+  if(embeddedMoveDemo)window.arenaMoveDemo?.contact(event);
   presentation?.contact(event);
   fx.emit(event);
   if(online?.role==='host'){
@@ -3778,7 +3783,10 @@ function resizeCombatCanvas(){
   ctx.setTransform(width/960,0,0,height/combatHeight,0,0);
 }
 function frame(now) {
-  if(typeof arenaGamepad!=='undefined')arenaGamepad.poll();
+  const demo=embeddedMoveDemo ? window.arenaMoveDemo : null;
+  const elapsed=Math.max(0,(now-(last ?? now))/1000);
+  if(demo && (!demo.visible() || !demo.needsPaint())){last=now;requestAnimationFrame(frame);return;}
+  if(typeof arenaGamepad!=='undefined' && (!embeddedMoveDemo || demo?.practicing()))arenaGamepad.poll();
   onlineFrames.count++;
   if(now-onlineFrames.at>=1000){
     onlineFrames.fps=Math.round(onlineFrames.count*1000/(now-onlineFrames.at));
@@ -3786,13 +3794,12 @@ function frame(now) {
   }
   syncDeafnessAudio();
   syncHeartbeatAudio();
-  if (online?.role === 'host') advanceOnlineHost();
-  else if (!online && usesCombat2()){
-    const elapsed=Math.min(.12,(now-(last ?? now))/1000);
-    combat2.advance(elapsed,update);
+  const frameElapsed=demo ? demo.advance(elapsed) : elapsed;
+  if (!embeddedMoveDemo){
+    if (online?.role === 'host')advanceOnlineHost();
+    else if (!online && usesCombat2())combat2.advance(Math.min(.12,elapsed),update);
   }
-  if(typeof recordedCombatAudio!=='undefined')recordedCombatAudio.ambient();
-  const frameElapsed=(now-(last ?? now))/1000;
+  if(typeof recordedCombatAudio!=='undefined' && !embeddedMoveDemo)recordedCombatAudio.ambient();
   const dt=Math.min(.033,frameElapsed);
   last=now;
   if(typeof arenaUI!=='undefined')arenaUI.sync();
@@ -3822,7 +3829,7 @@ function frame(now) {
       if(key)return key;
       const frames=sprites[a.kind][a.action ? 'punch' : 'run'];return frames?.[Math.floor(now/74)%frames.length];}});
   ctx.save();
-  const view=fx?.camera(ctx,actors,ground,Math.min(.1,frameElapsed)) ?? fallbackView;
+  const view=fx?.camera(ctx,actors,ground,Math.min(.1,frameElapsed),demo?1.38:1) ?? fallbackView;
   arena(quality,view);
   const shot=actors.find(a=>a.v2?.cinematic?.type==='ultimate')?.v2.cinematic;
   if(shot){
@@ -3845,7 +3852,7 @@ function frame(now) {
   if (phase==='fight') drawDazzle();
   ctx.restore();
   fx?.screenEffects(ctx,canvas);
-  presentation?.hud(ctx,{actors:fighters,bench,time,costs:combat2.energy.specialCosts,cooldown:cooldownFor,status:hudStatus});
+  if(!embeddedMoveDemo)presentation?.hud(ctx,{actors:fighters,bench,time,costs:combat2.energy.specialCosts,cooldown:cooldownFor,status:hudStatus});
   presentation?.title(ctx,phase,countdown,fightCue,fighters);
   if(usesCombat2() && phase==='fight')combat2.drawDebugOverlay();
   if (reaction !== null) {
@@ -4496,6 +4503,7 @@ async function syncRoom(session) {
 }
 
 async function openRoom(role,code) {
+  if(embeddedMoveDemo)return;
   if(typeof arenaUI!=='undefined')arenaUI.show('online');
   activateAudio();
   cpu.active=false;resetCPU();

@@ -1,0 +1,122 @@
+.move-guide{
+  --guide-gap:clamp(5px,1.25dvh,16px);
+  margin-inline:auto;width:min(100%,1740px);min-height:0;
+  display:grid;grid-template-rows:auto auto auto minmax(0,1fr);gap:var(--guide-gap);
+  padding-block:clamp(8px,1.6dvh,20px);
+}
+.guide-heading,.guide-roster,.guide-champion,.guide-detail-title,.guide-playback{
+  display:flex;align-items:center;gap:var(--guide-gap);min-width:0
+}
+.guide-heading,.guide-detail-title{justify-content:space-between}
+.guide-heading h2{font-size:clamp(25px,5.35dvh,72px)}
+.guide-back,.guide-roster>button{
+  border:0;background:none;color:var(--gold);padding:.2em .34em;
+  font:800 clamp(15px,2.6dvh,30px)/1 var(--display);letter-spacing:.04em;text-transform:uppercase
+}
+.guide-roster>button{font-size:clamp(23px,4dvh,42px);padding:.08em .24em}
+.guide-portraits{
+  flex:1;min-width:0;display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px
+}
+.guide-portraits button{
+  padding:0;min-width:0;display:block;overflow:hidden;border:0;border-bottom:2px solid #a484be60;
+  height:clamp(29px,6.2dvh,76px);background:#1e132c;opacity:.64;
+  transition:opacity .18s,border-color .18s
+}
+.guide-portraits img{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 38%}
+.guide-portraits button:is(:hover,:focus-visible,[aria-pressed=true]){opacity:1;border-color:var(--gold)}
+.guide-champion{gap:.35em 1.1em;flex-wrap:wrap;line-height:1.05}
+.guide-champion strong{
+  color:var(--guide-champion,var(--gold));font:850 clamp(17px,3.2dvh,40px)/1 var(--display);text-transform:uppercase
+}
+.guide-champion>span,.guide-description{font-size:clamp(11px,1.62dvh,19px);color:#ddcce9;line-height:1.17}
+.guide-layout{display:grid;grid-template-columns:minmax(0,.78fr) minmax(0,1.22fr);gap:clamp(7px,1.4vw,25px);min-height:0}
+.guide-skills,.guide-detail{
+  min-width:0;min-height:0;display:grid;gap:var(--guide-gap);
+  background:linear-gradient(140deg,#21142eea,#130e1cec);border-top:1px solid #b18cce6b;padding:clamp(6px,1.2dvh,17px)
+}
+.guide-skills{grid-template-rows:auto minmax(0,1fr)}
+.guide-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px 5px}
+.guide-categories button,.guide-playback button{
+  min-width:0;border:0;border-bottom:2px solid #956bb57a;background:#2d203b;
+  color:#f3e7fe;padding:.35em .42em;text-transform:uppercase;
+  font:800 clamp(13px,2dvh,24px)/1.02 var(--display);letter-spacing:.025em;
+  transition:background .17s,color .17s
+}
+.guide-categories button:hover,.guide-playback button:hover{background:#523561}
+.guide-categories button[aria-pressed=true],.guide-playback button[aria-pressed=true]{background:#583d32;border-color:var(--gold);color:var(--gold)}
+.guide-list{
+  position:relative;min-height:0;display:grid;align-content:start;gap:4px;padding:3px 4px;
+  overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#9575a7 #1b102c
+}
+.guide-list>button{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:.15em .4em;text-align:left;
+  border:0;border-left:2px solid #785a9263;background:#2b1e38;padding:.42em .55em;color:#f5eaff
+}
+.guide-list>button:is(:hover,[aria-pressed=true]){background:linear-gradient(100deg,#56393f,#342343);border-color:var(--gold)}
+.guide-list>button[aria-pressed=true] strong{color:var(--gold)}
+.guide-list strong{font:800 clamp(15px,2.45dvh,31px)/1 var(--display);letter-spacing:.02em}
+.guide-list small{grid-area:1/2/3/3;align-self:center;color:var(--gold);white-space:nowrap}
+.guide-list-command{grid-column:1;min-width:0}
+.guide-command,.guide-list-command,.guide-step{
+  display:flex;flex-wrap:wrap;align-items:center;gap:.25em;
+  font-size:clamp(11px,1.45dvh,16px);line-height:1.03
+}
+.guide-command{gap:.36em;min-height:1.7em}
+.guide-step{border-radius:3px}
+.guide-actual{display:flex;gap:.3em;align-items:center;flex-wrap:wrap;font-size:clamp(10px,1.4dvh,15px);color:#e7d6f2;margin-top:.25em}
+.guide-actual kbd{color:var(--gold)}
+.guide-command .guide-step.done{background:#62482d}
+.guide-command .guide-step.current kbd{background:var(--gold);color:#211126;border-color:var(--gold)}
+.guide-command kbd,.guide-list-command kbd{
+  display:inline-block;padding:.2em .28em;border:1px solid #8d72a5;
+  background:#171020;border-radius:3px;white-space:nowrap
+}
+.guide-hold{color:#dfbfff;font-size:.8em}
+.guide-join{color:var(--gold);font-weight:900}
+.guide-detail{grid-template-rows:minmax(0,1fr) auto auto auto auto auto;align-content:stretch}
+.guide-arena{position:relative;container-type:size;display:grid;place-items:center;overflow:hidden;background:#0c0812}
+.guide-arena iframe{
+  display:block;width:min(100%,calc(100cqh * 16 / 9));height:auto;aspect-ratio:16/9;
+  border:0;background:#110a1e
+}
+.move-guide:not(.guide-practice) .guide-arena iframe{pointer-events:none}
+.guide-arena p{position:absolute;color:var(--muted);text-align:center;z-index:1}
+.guide-detail-title{gap:.35em}
+.guide-detail h3{
+  min-width:0;font:850 clamp(17px,3.15dvh,39px)/1 var(--display);
+  color:var(--gold);text-transform:uppercase
+}
+.guide-result,.guide-technical{font-size:clamp(10px,1.45dvh,15px);line-height:1.14}
+.guide-result{color:#ffe1a3;text-align:right}
+.guide-technical{color:#e8d3ee}
+.guide-playback{flex-wrap:wrap;gap:4px}
+.guide-playback button{font-size:clamp(12px,1.75dvh,21px);padding:.36em .53em;min-height:1.72em}
+.guide-playback [data-demo=practice]{margin-left:auto;background:var(--gold);border-color:#e9ab59;color:#211328}
+.guide-practice .guide-detail{border-color:var(--gold)}
+.embedded-move-demo header,.embedded-move-demo #fight-pause-trigger,.embedded-move-demo #combat-pause{display:none!important}
+.embedded-move-demo.fighting main{--fight-width:100vw;--fight-height:100dvh}
+@media (max-width:880px){
+  .guide-portraits{grid-template-columns:repeat(7,minmax(0,1fr))}
+  .guide-portraits button:not([data-near]){display:none}
+  .guide-champion>span{font-size:11px}
+}
+@media (max-width:680px) and (orientation:portrait){
+  .move-guide{--guide-gap:6px}
+  .guide-heading h2{font-size:clamp(24px,8vw,37px)}
+  .guide-layout{grid-template-columns:100%;grid-template-rows:minmax(0,1.35fr) minmax(0,.65fr);gap:5px}
+  .guide-detail{grid-row:1}
+  .guide-champion strong{font-size:19px}
+  .guide-detail h3{font-size:16px}
+  .guide-categories button{font-size:clamp(11px,3.4vw,15px)}
+  .guide-description,.guide-technical{font-size:10px}
+}
+@media (max-height:510px){
+  .move-guide{--guide-gap:3px;padding-block:3px}
+  .guide-heading h2{font-size:22px}
+  .guide-champion strong{font-size:15px}
+  .guide-champion>span{font-size:10px}
+  .guide-detail h3{font-size:15px}
+  .guide-description,.guide-technical,.guide-command{font-size:10px}
+  .guide-playback button{font-size:11px}
+  .guide-categories button{font-size:12px;padding:.25em .15em}
+}

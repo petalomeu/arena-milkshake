@@ -96,6 +96,7 @@ const arenaGamepad = (()=>{
 
   function fightInput(state,buttons,pressed,horizontal,vertical,rx,ry){
     if(pressed(xbox.menu)){
+      if(embeddedMoveDemo){window.arenaMoveDemo?.leave();releaseAll();return;}
       const paused=combat2.isPaused();
       combat2.setPaused(!paused);
       releaseAll();
@@ -201,5 +202,13 @@ const arenaGamepad = (()=>{
     if(state){release(state);devices.delete(event.gamepad.index);}
   });
   if(!enabled)report('Controle desativado.');
-  return {poll};
+  function guideBindings(profile){
+    const base={left:'←',right:'→',crouch:'↓',jump:'↑'};
+    if(profile==='playstation')return {...base,jump:'↑ / ✕',guard:'L1 / L2 / R1 / R2',special1:'□',special2:'△',
+      punch1:'AD ←',punch2:'AD →',punch3:'AD diag. ↑',kick1:'AD ↑',kick2:'AD ↓',kick3:'AD diag. ↓',tag:'○'};
+    const labels=['A','B','X','Y','LB','RB','LT','RT','View'];
+    return {...base,...Object.fromEntries(Object.entries(fightButtons).map(([index,action])=>[action,labels[index]])),
+      special1:'LB + X',special2:'LB + Y'};
+  }
+  return {poll,guideBindings};
 })();

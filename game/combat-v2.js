@@ -53,6 +53,8 @@ const combat2 = (() => {
     2:{punch1:150,punch2:149,punch3:147,kick1:67,kick2:132,kick3:166},
     15:{punch1:132,punch2:132,punch3:126}
   };
+  const pedroStances=Object.fromEntries(Object.entries(pedroDirectional).filter(([,move])=>move.stance)
+    .map(([id,move])=>[move.stance+':'+move.move,id]));
   const heldCodes = new Map();
   const localInput=createInputMixer(route);
   const pending=[];
@@ -74,8 +76,8 @@ const combat2 = (() => {
     if(a?.hp)a.guardEnergy=Math.min(energy.max,a.guardEnergy+(blocked ? energy.blocked : energy.hit)*(repeated ? .5 : 1));
   }
   function profile(a){return profiles[a.kind];}
-  function slotMap(player){
-    const second=!online && !cpu.active && player===1;
+  function slotMap(player,forceMain=false){
+    const second=!forceMain && !online && !cpu.active && player===1;
     return actions.map((action,i)=>remaps[second ? 1 : 0]?.[action] ?? (second ? localSecond : standard)[i]);
   }
   function keyLabel(code){return code.replace(/^Key|^Digit/,'').replace('ArrowLeft','←').replace('ArrowRight','→').replace('ArrowUp','↑').replace('ArrowDown','↓').replace('ShiftRight','Shift dir.');}
@@ -199,12 +201,11 @@ const combat2 = (() => {
   }
   function pedroDirection(a,b,name,pressed=keys,crouching=a.v2.crouch){
     if(a.kind!==0 || a.y!==ground || a.vy<0)return null;
-    if(crouching)return name==='punch1' ? 'low' : null;
+    if(crouching)return pedroStances['crouch:'+name] ?? null;
     const front=Number((Math.sign(b.x-a.x)||a.face)>0);
     const forward=pressed.has(a.keys[front]),back=pressed.has(a.keys[1-front]);
     if(forward===back)return null;
-    if(forward)return name==='punch3' ? 'grapple' : name==='kick2' ? 'knee' : null;
-    return name==='punch2' ? 'hook' : null;
+    return pedroStances[(forward?'forward:':'back:')+name] ?? null;
   }
   function continuePedro(a,b,attack){
     const request=attack.pedroRequest || (attack.pedro?.part===0 && {...attack.pedro,part:1});
@@ -439,6 +440,7 @@ const combat2 = (() => {
     }else canvas.focus({preventScroll:true});
   }
   function route(player,action,down){
+    if(embeddedMoveDemo)window.arenaMoveDemo?.record(player,action,down);
     if(action==='tag' && (!tagTeam.enabled || !down))return;
     if(online?.role==='guest'){
       const a=online.visual;
@@ -828,8 +830,8 @@ const combat2 = (() => {
     v.fury=Math.min(balance.furyMax,(v.fury || 0)+8+Math.min(4,v.chain)*4+(counter ? 6 : 0));v.furyLast=hostTick;
   }
   function drawDebug(){
-    if(!debugEnabled)return;
-    const requested=new URLSearchParams(location.search).get('boxes');
+    if(!debugEnabled && !window.arenaMoveDemo?.boxes())return;
+    const requested=window.arenaMoveDemo?.boxes() ? 'all' : new URLSearchParams(location.search).get('boxes');
     if(!requested)return;
     const choices=requested.split(',');
     const labels={hit:'#ff5252',hurt:'#59aaff',head:'#59aaff',push:'#64ef83'};
@@ -935,5 +937,6 @@ const combat2 = (() => {
   mount();
   return {start,attach,state,advance,keyboard,release,input,holdsGuard,defending,basic,move,afterMomentum,timers,
     resolve,separate,bodyGap,box,pose,strikeLevel,drawDebug,drawDebugOverlay,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact,
-    padInput,setPaused,isPaused:()=>menu,balance,maxHP,gravity,wall,impact,recordDamage,perfectGuard,debugContact};
+    padInput,setPaused,isPaused:()=>menu,balance,maxHP,gravity,wall,impact,recordDamage,perfectGuard,debugContact,
+    bindings:()=>Object.fromEntries(slotMap(0,true).map((code,index)=>[actions[index],keyLabel(code)])),timings};
 })();

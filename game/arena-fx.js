@@ -327,7 +327,7 @@ const arenaFX = (()=>{
     previousDraw=actors;
     return actors;
   }
-  function camera(ctx,actors,ground=392,dt=1/60){
+  function camera(ctx,actors,ground=392,dt=1/60,demoZoom=1){
     let shakeX=0,shakeY=0,cue=0,focus=480;
     if(screen && settings.shake && !reduced.matches && screen.intensity>=2 && settings.quality!=='low'){
       const t=(clock-screen.at)/(.11+screen.power*.028);
@@ -348,7 +348,7 @@ const arenaFX = (()=>{
     if(actors?.length===2 && typeof combatView!=='undefined'){
       const caster=actors.find(a=>a.v2?.cinematic?.type==='ultimate');
       viewHeight=combatView.config.height;
-      const base=combatView.update(actors,ground,dt,{cue,focus,shakeX,shakeY,reduced:reduced.matches});
+      const base=combatView.update(actors,ground,dt,{cue,focus,shakeX,shakeY,reduced:reduced.matches,zoomFactor:caster?1:demoZoom});
       const view=caster && !caster.v2.cinematic.clash && !reduced.matches && settings.quality!=='low' ? closeup(base,caster,actors[1-caster.i],ground,shakeX,shakeY) : base;
       zoom=view.scale;offsetX=view.x;offsetY=view.y;
       return view;

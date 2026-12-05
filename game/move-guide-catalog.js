@@ -1,0 +1,115 @@
+'use strict';
+
+const moveGuideCatalog=(()=>{
+  const categories=[
+    ['basic','Básicos'],['directional','Direcionais'],['combo','Combos'],['special','Especiais'],
+    ['super','Super especiais'],['ultimate','Supremos'],['grab','Agarrões'],['passive','Passivas e formas'],
+    ['defense','Defesa']
+  ];
+  const tap=(...actions)=>({actions});
+  const hold=(...actions)=>({actions,hold:true});
+  const sequence=commands=>commands.map(action=>tap(action));
+  // Staging only. Reach, cooldowns and damage still come from the attacks in the engine.
+  const specialGaps=[[250,220],[68,218],[185,230],[148,220],[157,176],[114,124],[133,196],[140,130],
+    [165,195],[155,134],[146,155],[132,192],[170,123],[154,192],[152,83],[105,125]];
+  const descriptions={
+    sweep:'Ataque baixo. O adversário precisa defender agachado.',
+    signature:'O chute forte precisa acertar. Use frente e soco fraco durante a abertura.',
+    grab:'Segure frente e pressione soco forte. O adversário pode escapar com defesa e soco fraco no início do laço.',
+    ultimate:'Começa ao aceitar o comando. Pode errar fora do alcance ou ser defendido com guarda baixa.',
+    fury:'Exige Fúria cheia. Aumenta o poder de Pedro e a velocidade da Investida do Peão.',
+    guard:'Mantenha a defesa para bloquear um golpe em pé.',
+    lowGuard:'Agache e mantenha a defesa para bloquear um ataque baixo.',
+    perfect:'Pressione a defesa nos últimos frames antes do contato.',
+    escape:'Use junto ao canto, com espaço para passar pelo adversário. Existe uma saída de emergência com energia baixa.',
+    breaker:'Use durante um combo aéreo. Disponível uma vez por campeão e por round.'
+  };
+  const guardCost=()=>combat2.energy.escape;
+  function list(kind){
+    const style=championCombatStyles[kind];
+    const moves=Object.entries(combat2.definitions).map(([id,definition])=>{
+      const low=id==='sweep';
+      return {id,name:definition.label,category:'basic',steps:low?[hold('crouch'),tap('kick3')]:[tap(id)],
+        base:id,description:low?descriptions.sweep:'Golpe básico do Combate 2.0.'};
+    });
+    moves.push({id:'airKick',name:'Chute aéreo',category:'directional',steps:[hold('jump'),tap('kick1')],
+      times:[20,27],base:'kick1',description:'Pule e aplique o chute fraco no ar.'});
+    moves.push({id:'dashStrike',name:'Golpe de corrida',category:'directional',steps:sequence(['forward','forward','punch3']),
+      gap:125,base:'punch3',description:'Dê dois toques para frente e ataque durante a janela da corrida.'});
+    const airborneSignature=kind===9 || kind===14;
+    moves.push({id:'signature',name:style.name,category:'combo',steps:sequence(['kick3','forward','punch1']),
+      setup:airborneSignature?'airborneTarget':undefined,
+      description:descriptions.signature+(airborneSignature?' A prévia usa um alvo no ar para mostrar a continuação.':'')});
+    specials[kind].forEach((name,i)=>moves.push({
+      id:'special'+(i+1),name,category:kind===1 && i===0?'grab':'special',steps:[tap('special'+(i+1))],
+      cost:combat2.energy.specialCosts[i+1],slot:i+1,gap:specialGaps[kind]?.[i],
+      ...(kind===7 && i===1?{setup:'regen',description:'Recupera vida. A demonstração começa com vida reduzida.'}:{}),
+      ...(kind===12 && i===0?{setup:'tablet',description:'A nave solta tablets do alto. O alvo deve estar sob a trajetória da queda.'}:{}),
+      ...(kind===10 && i===0?{description:'Imprime um item definido pela vida atual. Use um soco para usar o item.'}:{}),
+      ...(kind===8 && i===1?{description:'Invoca o clone durante o cochilo. Pressione um soco para arremessar um travesseiro.',duration:sleepNapDuration}:{}),
+      ...(kind===14 && i===1?{description:'Transformação temporária com impacto em volta do campeão.'}:{}),
+      ...(kind===1 && i===0?{description:'Agarrão a curta distância. O adversário pode saltar para escapar.'}:{})
+    }));
+    if(kind===0){
+      for(const [id,combo] of Object.entries(pedroCombos)){
+        moves.push({id,name:combo.name,category:'combo',steps:sequence(combo.command),description:'O primeiro soco precisa acertar.'});
+      }
+      for(const [id,move] of Object.entries(pedroDirectional)){
+        if(id==='ultimate')continue;
+        const stance=move.stance;
+        if(!move.command && !stance)continue;
+        moves.push({id,name:move.name,category:move.grab?'grab':id==='thunder'?'super':'directional',
+          steps:move.command?sequence(move.command):[hold(stance),tap(move.move)],base:move.move,
+          direction:id,cost:move.cost,gap:id==='charge'?125:id==='grapple'?64:undefined,
+          description:move.grab?descriptions.grab:id==='rodeoKick'?'Confirme o primeiro soco para encaixar o coice.':undefined});
+      }
+      moves.push({id:'airCombo',name:'Chifre de Touro · continuação aérea',category:'combo',gap:65,
+        steps:[...sequence(pedroDirectional.hornLift.command),hold('jump'),tap('punch1'),tap('punch2')],
+        times:[20,25,30,49,56,64],description:'Lance com Chifre de Touro e pule após os frames ativos para continuar no ar.'});
+      moves.push({id:'ultimate',name:pedroDirectional.ultimate.name,category:'ultimate',direction:'ultimate',
+        steps:[hold('guard'),tap('special1','special2')],gap:78,cost:combat2.balance.ultimateCost,maxFrames:310,description:descriptions.ultimate});
+      moves.push({id:'fury',name:'Fúria do Rodeio',category:'passive',setup:'fury',
+        steps:[hold('guard'),tap('special1'),tap('punch1')],description:descriptions.fury,
+        duration:combat2.balance.furyDuration/60});
+    }
+    if(kind===9)moves.push({id:'ascension',name:'Transformação do Orsi',category:'passive',steps:[],setup:'ascension',
+      description:'A forma ampliada é ativada ao perder vida e chegar a '+orsiAscensionHP+' pontos ou menos.'});
+    if(characters[kind].passive){
+      const [name]=characters[kind].passive.split(':',1);
+      moves.push({id:'passive',name:name===characters[kind].passive?'Passiva':name,category:'passive',
+        steps:[], demonstration:[tap('punch1')],setup:'passive',description:characters[kind].passive});
+    }
+    moves.push(
+      {id:'guard',name:'Defesa em pé',category:'defense',steps:[hold('guard')],setup:'guard',times:[20]},
+      {id:'lowGuard',name:'Defesa baixa',category:'defense',steps:[hold('crouch','guard')],setup:'lowGuard',times:[20]},
+      {id:'perfect',name:'Defesa perfeita',category:'defense',steps:[tap('guard')],setup:'perfect',times:[27]},
+      {id:'escape',name:'Saída de canto',category:'defense',steps:[hold('guard'),tap('jump')],setup:'escape',cost:guardCost()},
+      {id:'breaker',name:'Quebra de combo',category:'defense',steps:[hold('guard'),tap('jump')],setup:'breaker',
+        cost:combat2.balance.breakerCost,maxFrames:190}
+    );
+    return moves;
+  }
+  function technical(kind,move){
+    const unique=pedroDirectional[move.direction];
+    const data=combat2.definitions[move.base];
+    const result=[];
+    if(move.cost!==undefined)result.push('Energia '+move.cost);
+    if(move.duration)result.push('Duração '+move.duration.toLocaleString('pt-BR')+' s');
+    if(move.setup==='perfect')result.push('Janela de defesa perfeita '+combat2.balance.perfectGuard+' f');
+    if(move.slot)result.push('Recarga '+cooldownFor({kind},move.slot).toLocaleString('pt-BR')+' s');
+    if(move.id==='ultimate')result.push('Impacto no quadro '+combat2.balance.ultimateImpact,'Cena '+combat2.balance.ultimateTime+' f');
+    if(data){
+      const timing=combat2.timings({kind},move.base);
+      result.push('Dano base '+(unique?.damage ?? data.damage),'Alcance base '+(unique?.reach ?? data.reach),
+        'Preparação '+(unique?.start ?? timing.startup)+' f','Ativo '+data.active+' f','Recuperação '+(unique?.recover ?? timing.recovery)+' f');
+      if(!unique?.grab){
+        result.push('Hitstun base '+data.stun+' f','Blockstun base '+data.block+' f');
+      }
+      if(!unique)result.push('Cancelamento em acerto até '+combat2.balance.cancel[data.level-1]+' f após a janela ativa');
+    }
+    return result;
+  }
+  const description=move=>move.description ?? descriptions[move.id] ?? 'Veja a preparação, o alcance e a reação na arena.';
+  function frameAt(move,index){return move.times?.[index] ?? (20+index*5);}
+  return {categories,list,technical,description,frameAt};
+})();

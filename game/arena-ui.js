@@ -81,6 +81,7 @@ const arenaUI = (() => {
   }
   function drawScreen(next){
     if(next===screen && body.dataset.screen===next && !front.get(next)?.hidden)return;
+    if(screen==='moves' && next!=='moves')arenaMoveGuide.close();
     screen=next;body.dataset.screen=next;
     if(next==='mode')paintMode();
     else clearModeParallax();
@@ -97,11 +98,13 @@ const arenaUI = (() => {
     if(next==='online')room();
     if(next===screen && body.dataset.screen===next && (!front.has(next) || !front.get(next).hidden))return;
     drawScreen(next);
+    if(next==='moves')arenaMoveGuide.open();
     if(next==='characters'){paintSharedRoster();focusChampion(selectionOwner());}
     else if(next==='stages'){
       const focus=online?.role==='guest' ? document.querySelector('#back') : stageCards[stageIndex];
       focus.focus({preventScroll:true});
-    }else if(next==='mode')focusModeStart();
+    }else if(next==='moves')arenaMoveGuide.focus();
+    else if(next==='mode')focusModeStart();
     else if(front.has(next))candidates(front.get(next))[0]?.focus({preventScroll:true});
     else if(next==='fight')canvas.focus({preventScroll:true});
   }
@@ -145,6 +148,7 @@ const arenaUI = (() => {
     show('settings');
   }
   function back(){
+    if(screen==='moves' && arenaMoveGuide.leavePractice())return;
     if(codeIndex>=0){codeIndex=-1;inputCode.removeAttribute('data-pad-edit');return;}
     if(screen==='settings'){
       show(previous);
@@ -267,7 +271,9 @@ const arenaUI = (() => {
   }
   function pad(direction,confirm,cancel){
     if(!front.has(screen))return false;
+    if(screen==='moves' && arenaMoveGuide.practiceFocused())return true;
     if(cancel){back();return true;}
+    if(screen==='moves' && direction){primeAudio();arenaMoveGuide.navigate(direction);if(!confirm)return true;}
     const active=document.activeElement;
     if(codeIndex>=0){
       if(confirm){codeIndex=-1;inputCode.removeAttribute('data-pad-edit');document.querySelector('#join-room').focus();return true;}
@@ -311,43 +317,12 @@ const arenaUI = (() => {
     }else if(confirm && choices.includes(focused))focused.click();
     return true;
   }
-  function paintMoves(){
-    const kind=Number(document.querySelector('#move-champion').value);
-    const sheet=document.querySelector('#move-sheet');
-    const name=document.createElement('h3');name.textContent=characters[kind].name;
-    const list=document.createElement('dl');
-    function move(label,value){
-      const term=document.createElement('dt'),detail=document.createElement('dd');
-      term.textContent=label;detail.textContent=value;list.append(term,detail);
-    }
-    move('Combate 2.0 · teclas padrão','Q / W / E · socos · A / S / D · chutes · F / G · especiais');
-    move('Especial 1',specials[kind][0]);move('Especial 2',specials[kind][1]);
-    if(kind===0){
-      const tokens={punch1:'Q',punch2:'W',punch3:'E',kick3:'D',forward:'frente',back:'trás',crouch:'↓'};
-      for(const skill of [...Object.values(pedroCombos),...Object.values(pedroDirectional)]){
-        if(skill.command)move(skill.name,skill.command.map(action=>tokens[action]).join(' → ')+(skill.cost ? ' · '+skill.cost+' de energia' : ''));
-      }
-      move('Laço do Peão','Segure frente + E · o alvo pode usar defesa + Q no início da captura');
-      move('Direcionais','Frente + S · trás + W · agachado + Q');
-      move('Fúria do Rodeio','Com Fúria cheia, segure a defesa e pressione F → Q');
-      move('O Último Berrante','Com energia cheia, segure a defesa e pressione F + G');
-    }else move('Combo no Combate 2.0','Chute forte → frente → soco fraco');
-    move('Quebra de combo','Com 50 de energia durante um combo, pressione defesa + pulo. Uma vez por campeão a cada round.');
-    const note=document.createElement('p');note.className='move-full';
-    note.textContent=characters[kind].passive || championStyles[kind].description;
-    sheet.replaceChildren(name,list,note);
-  }
-
   const embers=document.querySelector('.arena-embers');
   for(let i=0;i<20;i++){
     const ember=document.createElement('i');
     ember.style.cssText='left:'+(38+(i*37)%62)+'%;top:'+(8+(i*19)%92)+'%;--time:'+(5+i%6)+'s;--delay:-'+(i*.53)+'s';
     embers.append(ember);
   }
-  const moveSelect=document.querySelector('#move-champion');
-  characters.forEach((champion,kind)=>moveSelect.add(new Option(champion.name,String(kind))));
-  moveSelect.addEventListener('change',paintMoves);
-  paintMoves();
   document.querySelectorAll('.settings-layout details').forEach(detail=>detail.setAttribute('name','arena-options'));
   document.querySelectorAll('[data-route]').forEach(button=>button.onclick=()=>route(button.dataset.route));
   document.querySelectorAll('[data-back]').forEach(button=>button.onclick=back);
@@ -400,7 +375,8 @@ const arenaUI = (() => {
     if((event.code==='Enter' || event.code==='Space') && !event.repeat)primeAudio();
     if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.code)){
       event.preventDefault();
-      if(screen==='mode'){primeAudio();focusMode(event.code.slice(5).toLowerCase());}
+      if(screen==='moves')arenaMoveGuide.navigate(event.code.slice(5).toLowerCase());
+      else if(screen==='mode'){primeAudio();focusMode(event.code.slice(5).toLowerCase());}
       else focusStep(event.code==='ArrowUp' || event.code==='ArrowLeft' ? -1 : 1);
     }
   });

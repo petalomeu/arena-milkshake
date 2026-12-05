@@ -62,7 +62,7 @@ body:not([data-screen=characters],[data-screen=stages]) #selection{display:none}
 .inner-screen{display:grid;align-content:center;gap:clamp(9px,2.8dvh,32px);margin-inline:auto;max-width:1400px}
 .inner-screen h2{color:#f6ecff}
 body:is([data-screen=online],[data-screen=training],[data-screen=moves],[data-screen=settings],[data-screen=credits]) .shell-background{filter:brightness(.61)}
-.connection-bar,#move-sheet{min-width:0;border-block:1px solid #c2a7e547;padding:clamp(10px,3dvh,35px) 0}
+.connection-bar{min-width:0;border-block:1px solid #c2a7e547;padding:clamp(10px,3dvh,35px) 0}
 .screen-actions button,.connection-bar button,.confirm,#fight-actions button,.combat-settings button,#combat-resume{padding:.55em 1em;border:1px solid #867199;background:#181225;color:#f1e6ff;font:800 clamp(15px,2.3dvh,29px)/1 var(--display);letter-spacing:.055em;text-transform:uppercase;transition:color .15s,background .15s}
 .screen-actions .primary,.confirm{background:var(--gold);border-color:var(--gold);color:#15101c}
 .screen-actions,.actions{display:flex;gap:clamp(8px,1.2vw,20px);align-items:center;flex-wrap:wrap}
@@ -261,12 +261,6 @@ body[data-screen=mode] .arena-embers{opacity:.52}
 .connection-bar .actions{justify-content:flex-start}
 #room-code{letter-spacing:.13em;width:min(190px,70vw);text-transform:uppercase}
 #room-status{color:var(--gold);min-block-size:1.3em;margin-top:1em;overflow-wrap:anywhere}
-#move-sheet{display:grid;grid-template-columns:.62fr 1fr;gap:.55em 1.4em;color:#e7dded}
-#move-sheet h3{font:800 clamp(22px,3.5dvh,44px)/1 var(--display);text-transform:uppercase;color:var(--gold)}
-#move-sheet .move-full{grid-column:1/-1;color:#bfb3cd}
-#move-sheet dt{font-weight:800;color:var(--gold)}
-#move-sheet dl{margin:0;display:grid;gap:.45em}
-#move-sheet dd{margin:0}
 .credits-copy{max-width:50ch;color:var(--muted);line-height:1.45}
 .credit-list{display:flex;gap:.6em 1.3em;max-width:720px;flex-wrap:wrap;color:#dfd5e9;line-height:1.45}
 .credit-list strong{color:var(--gold)}

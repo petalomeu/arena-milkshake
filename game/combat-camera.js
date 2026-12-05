@@ -12,7 +12,7 @@ const combatView = (() => {
   const view={scale:config.baseScale,x:0,y:0,floor:0,pan:0};
   let center=width/2,floor=height*config.floorRatio,zoom=config.minZoom;
   function reset(){center=width/2;floor=height*config.floorRatio;zoom=config.minZoom;}
-  function update(actors,ground,dt,{cue=0,focus=width/2,shakeX=0,shakeY=0,reduced=false}={}){
+  function update(actors,ground,dt,{cue=0,focus=width/2,shakeX=0,shakeY=0,reduced=false,zoomFactor=1}={}){
     const [a,b]=actors;
     const left=Math.min(a.x,b.x)-config.sideAllowance,right=Math.max(a.x,b.x)+config.sideAllowance;
     const head=actor=>actor.y+Math.min(0,actor.vy || 0)*config.airLookAhead-config.bodyAllowance;
@@ -27,7 +27,7 @@ const combatView = (() => {
     const zoomEase=-Math.expm1(-Math.min(dt,.1)*config.zoomRate);
     const ease=-Math.expm1(-Math.min(dt,.1)*config.followRate);
     zoom+=(desired-zoom)*zoomEase;
-    const scale=Math.min(fit, config.baseScale*(reduced ? config.minZoom : Math.min(config.cinematicMax,zoom+cue)));
+    const scale=Math.min(fit, config.baseScale*zoomFactor*(reduced ? config.minZoom : Math.min(config.cinematicMax,zoom+cue)));
 
     const mid=(a.x+b.x)/2,dx=mid-center;
     if(!reduced)center+=(dx-Math.sign(dx)*Math.min(config.deadZone,Math.abs(dx)))*ease;

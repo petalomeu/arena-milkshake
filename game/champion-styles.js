@@ -69,10 +69,10 @@ const pedroCombos = {
 };
 
 const pedroDirectional = {
-  grapple:{name:'Laço do Peão',move:'punch3',art:'grapple',damage:15,push:240,reach:57,center:95,grab:true,start:10,recover:29},
-  knee:{name:'Joelhada de Arranque',move:'kick2',art:'knee',damage:11,push:132,reach:74,center:107,upper:true},
-  hook:{name:'Gancho de Recuo',move:'punch2',art:'uppercut',damage:10,push:164,reach:69,center:107},
-  low:{name:'Soco na Base',move:'punch1',art:'low-punch',damage:6,push:88,reach:71,center:57,low:true},
+  grapple:{name:'Laço do Peão',stance:'forward',move:'punch3',art:'grapple',damage:15,push:240,reach:57,center:95,grab:true,start:10,recover:29},
+  knee:{name:'Joelhada de Arranque',stance:'forward',move:'kick2',art:'knee',damage:11,push:132,reach:74,center:107,upper:true},
+  hook:{name:'Gancho de Recuo',stance:'back',move:'punch2',art:'uppercut',damage:10,push:164,reach:69,center:107},
+  low:{name:'Soco na Base',stance:'crouch',move:'punch1',art:'low-punch',damage:6,push:88,reach:71,center:57,low:true},
   charge:{name:'Investida do Peão',command:['forward','forward','kick3'],move:'punch3',art:'shoulder',
     damage:17,push:151,reach:93,center:100,start:12,recover:32,advance:500,upper:true,follow:true},
   hornLift:{name:'Chifre de Touro',command:['crouch','forward','punch1'],move:'punch2',art:'uppercut',

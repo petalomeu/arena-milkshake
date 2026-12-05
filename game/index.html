@@ -5,6 +5,7 @@
 <title>Arena Milkshake</title>
 <link rel="stylesheet" href="arena-fx.css">
 <link rel="stylesheet" href="selection.css">
+<link rel="stylesheet" href="move-guide.css">
 <link rel="preload" as="image" href="stage-ure.webp">
 <link rel="preload" as="image" href="frames/0-hd-idle.webp">
 <link rel="preload" as="image" href="frames/0-pedro-gestures.webp" fetchpriority="high">
@@ -88,11 +89,41 @@
       <button type="button" data-back>Voltar</button>
     </nav>
   </section>
-  <section class="front-screen inner-screen moves-screen" data-view="moves" hidden>
-    <h2>Lista de golpes</h2>
-    <label>Campeão <select id="move-champion"></select></label>
-    <article id="move-sheet"></article>
-    <div class="screen-actions"><button type="button" data-back>Voltar</button></div>
+  <section class="front-screen move-guide" data-view="moves" aria-labelledby="guide-heading" hidden>
+    <div class="guide-heading">
+      <h2 id="guide-heading">Lista de golpes</h2>
+      <button type="button" class="guide-back" data-back>← Voltar</button>
+    </div>
+    <div class="guide-roster">
+      <button type="button" id="guide-prev" aria-label="Campeão anterior">‹</button>
+      <div class="guide-portraits" role="group" aria-label="Campeões"></div>
+      <button type="button" id="guide-next" aria-label="Próximo campeão">›</button>
+    </div>
+    <div class="guide-champion"><strong></strong><span></span></div>
+    <div class="guide-layout">
+      <div class="guide-skills">
+        <div class="guide-categories" role="group" aria-label="Categorias"></div>
+        <div class="guide-list" role="group" aria-label="Golpes"></div>
+      </div>
+      <article class="guide-detail">
+        <div class="guide-arena"><p>Carregando arena…</p></div>
+        <div class="guide-detail-title"><h3></h3><output class="guide-result" aria-live="polite"></output></div>
+        <div><div class="guide-command" aria-label="Comando demonstrado"></div>
+          <div class="guide-actual" aria-label="Comandos pressionados" hidden></div></div>
+        <p class="guide-description"></p>
+        <p class="guide-technical" hidden></p>
+        <div class="guide-playback" role="group" aria-label="Controles da demonstração">
+          <button type="button" data-demo="play" aria-label="Pausar demonstração" title="Reproduzir / pausar">❚❚</button>
+          <button type="button" data-demo="restart" aria-label="Reiniciar demonstração" title="Reiniciar">↻</button>
+          <button type="button" data-demo="loop" aria-label="Repetição automática" title="Repetição automática" aria-pressed="true">⇄</button>
+          <button type="button" data-demo="speed" aria-label="Velocidade da demonstração" title="Velocidade">1×</button>
+          <button type="button" data-demo="audio" aria-pressed="false" title="Áudio da demonstração">Som</button>
+          <button type="button" data-demo="input" aria-label="Perfil dos comandos">Teclado</button>
+          <button type="button" data-demo="technical" aria-pressed="false">Dados</button>
+          <button type="button" data-demo="practice">Praticar golpe</button>
+        </div>
+      </article>
+    </div>
   </section>
   <section class="front-screen inner-screen settings-screen" data-view="settings" hidden>
     <h2>Configurações</h2>
@@ -221,6 +252,9 @@
 <script src="combat-audio.js"></script>
 <script src="combat-v2.js"></script>
 <script src="arena-gamepad.js"></script>
+<script src="move-guide-catalog.js"></script>
+<script src="move-demo.js"></script>
+<script src="move-guide.js"></script>
 <script src="arena-ui.js"></script>
 </body>
 </html>
