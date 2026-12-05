@@ -164,7 +164,7 @@ const arenaFX = (()=>{
     if(e.type==='airCombo' || e.type==='ultimate')return true;
     if(personalities.has(e.type)){
       captions[e.player]={x:e.x,y:e.type==='entry' ? 320 : 170,color:p.secondary,line:p[e.type],
-        started:clock,until:clock+1.85,type:e.type,kind:e.kind,variant:e.type==='taunt' ? taunts[e.player]++ : 0};
+        started:clock,until:clock+(e.type==='victory' ? 3.8 : 1.85),type:e.type,kind:e.kind,variant:e.type==='taunt' ? taunts[e.player]++ : 0};
       if(!raw.silent)voiceAudio?.(e.kind,e.type,settings.voices);
       if(['entry','taunt','victory'].includes(e.type))ring(e,e.type==='entry');
       if(e.type==='taunt' || e.type==='victory')burst(e,p.accent,Math.min(s.burst,14),.7);
@@ -431,6 +431,27 @@ const arenaFX = (()=>{
     }
     ctx.restore();
   }
+  function anticipation(ctx,a,definitions){
+    if(!a.hp || a.stun || a.v2?.cinematic || settings.quality==='low' || reduced.matches)return;
+    const m=a.v2?.attack,d=m && definitions[m.name];
+    let amount=0;
+    if(d?.level===3 && m.age<m.startup)amount=smooth((m.age/m.startup-.47)/.53);
+    else if(a.charge>0)amount=.38;
+    else if(!m && a.action>0 && a.specialsInProgress?.some(Boolean))amount=smooth(((a.actionDuration-a.action)/.28))*
+      (1-smooth((a.actionDuration-a.action-.20)/.19));
+    if(amount<=0)return;
+    const p=characterFXProfiles[a.kind],x=a.x+a.face*(m?.directional==='charge' ? 2 : 19),y=a.y-(m?.directional==='stomp' ? 32 : 108);
+    const r=18+23*amount;
+    const heat=ctx.createRadialGradient(x,y,2,x,y,r);
+    heat.addColorStop(0,p.primary+'6a');heat.addColorStop(1,p.primary+'00');
+    ctx.save();ctx.globalAlpha=amount*(settings.flashes ? .87 : .51);ctx.fillStyle=heat;ctx.fillRect(x-r,y-r,r*2,r*2);
+    ctx.lineWidth=1;ctx.strokeStyle=p.secondary;
+    for(let i=0;i<3;i++){
+      const angle=i*Math.PI*.72+a.face*.25,ex=Math.cos(angle),ey=Math.sin(angle);
+      ctx.beginPath();ctx.moveTo(x+ex*r,y+ey*r*.72);ctx.lineTo(x+ex*r*.55,y+ey*r*.42);ctx.stroke();
+    }
+    ctx.restore();
+  }
   function limbTrace(ctx,a,attack,data,landmarks){
     const age=attack.age-attack.startup,start=-5,end=data.active+5;
     const s=tracks[a.i],points=s.points;
@@ -561,6 +582,7 @@ const arenaFX = (()=>{
     for(const accent of accents)accent.life=0;
     for(const track of tracks)track.id=null;
     if(typeof pedroAnimation!=='undefined')pedroAnimation.clear();
+    championAnimations.reset();
     observers.forEach(o=>{o.kind=undefined;});
   }
   function cost(ms){frameCost=frameCost*.94+ms*.06;}
@@ -568,13 +590,14 @@ const arenaFX = (()=>{
     const cue=captions[a.i];
     const profile=characterFXProfiles[a.kind];
     if(!profile)return null;
-    const reacting=reactions[a.i] && clock-reactions[a.i].at<.22 && a.hp>0;
+    const reacting=reactions[a.i] && clock-reactions[a.i].at<.22 && a.hp>0 && previousPhase!=='end';
     const matching=cue?.kind===a.kind;
     const type=reacting ? 'reaction' : matching && (clock<cue.until || previousPhase==='end' && ['victory','defeat'].includes(cue.type))
       ? cue.type : a.hp>0 && a.hp<23 ? 'fatigue' : 'idle';
     const seconds=reacting ? clock-reactions[a.i].at : type==='fatigue' && (!matching || clock>=cue.until)
       ? (clock+a.i*.19)%1.10 : type==='idle' ? clock+a.i*.23 : matching ? clock-cue.started : 0;
-    return {type,seconds,variant:matching ? cue.variant : 0,...championAnimations.sample(a.kind,type,seconds,reduced.matches)};
+    const authored=type==='victory' || type==='taunt' && seconds<1.25 ? championAnimations.authored(a.kind,type,seconds,reduced.matches) : null;
+    return {type,seconds,variant:matching ? cue.variant : 0,...championAnimations.sample(a.kind,type,seconds,reduced.matches),authored};
   }
   function hitReaction(a){
     const r=reactions[a.i];
@@ -589,7 +612,7 @@ const arenaFX = (()=>{
   }
   function stats(){return {active,peak,cap:Math.floor(presets[settings.quality].cap*budget),backend:gpu && ['high','ultra'].includes(settings.quality) ? 'WebGL 2' : 'Canvas 2D',particlesMs:drawMs,renderMs:frameCost};}
   return {configure,prepare,settings:()=>({...settings}),stats,cost,sanitize,emit,tick,observe,poses,camera,backdrop,afterimages,trace,
-    projectiles,particles,screenEffects,personality,hitReaction,contactReaction,clear,flashes:()=>settings.flashes,
+    projectiles,particles,screenEffects,personality,hitReaction,contactReaction,anticipation,clear,flashes:()=>settings.flashes,
     quality:()=>budget<.70 ? 'low' : budget<.85 && ['high','ultra'].includes(settings.quality) ? 'medium' : settings.quality,
     renderDensity:()=>Math.min(settings.quality==='low' ? 1 : settings.quality==='medium' ? 1.25 : 2,
       budget<.50 ? .77 : budget<.68 ? .88 : budget<.85 ? 1 : 2),

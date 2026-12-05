@@ -9,6 +9,7 @@ const combat2 = (() => {
     furyMax:100,furyDuration:480,furyDelay:180,furyDecay:8,furyDamage:1.10,
     ultimateCost:100,ultimateTime:228,ultimateHorn:61,ultimateImpact:180});
   const maxHP=balance.lifeLayer*balance.layers;
+  const bodyPadding=[4,6,7,5,4,3,6,4,5,8,5,3,6,4,6,3];
   const debugEnabled=typeof location!=='undefined' && ['localhost','127.0.0.1','::1'].includes(location.hostname) && new URLSearchParams(location.search).has('boxes');
   const actions = ['left','right','jump','crouch','guard','punch1','punch2','punch3','kick1','kick2','kick3','special1','special2','tag'];
   const actionLabels = ['Esquerda','Direita','Pular','Agachar','Defesa dedicada','Soco fraco','Soco médio','Soco forte','Chute fraco','Chute médio','Chute forte','Especial 1','Especial 2','Trocar campeão'];
@@ -536,12 +537,15 @@ const combat2 = (() => {
   }
   function box(a,type){
     const p=profile(a), state=a.v2;
-    const squat=state.crouch && a.y===ground;
+    const squat=state?.crouch && a.y===ground;
     const scale=a.baby>0 ? .70 : 1;
     const resting=a.kind===9 && !a.orsiStood && !a.ascended;
     const height=Math.round((p.height+(a.ascended ? 13 : 0))*scale*(squat || resting ? .67 : 1));
     const width=Math.round((p.width+(a.ascended ? 5 : 0))*scale);
-    if(type==='push')return {x:a.x-width,y:a.y-Math.round(height*.70),w:width*2,h:Math.round(height*.70)};
+    if(type==='push'){
+      const half=width+Math.round(bodyPadding[a.kind]*scale),body=Math.round(height*.81);
+      return {x:a.x-half,y:a.y-body,w:half*2,h:body};
+    }
     const torso=Math.round(height*1.13)+(a.kind===2 && !squat ? 12 : 0);
     if(type==='hurt')return {x:a.x-width-3,y:a.y-torso,w:width*2+6,h:torso};
     if(type==='head'){
@@ -578,20 +582,36 @@ const combat2 = (() => {
     const {name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,directional}=attack;
     actor.v2.contactPose={name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,directional};
   }
-  function separate(a,b,previous){
+  function bodyGap(a,b){
     if(!a.hp || !b.hp || a.charge || b.charge || a.bedWalk || b.bedWalk ||
-        a.nap || b.nap || a.asleep || b.asleep || embrace)return;
+        a.v2?.escape || b.v2?.escape || a.nap || b.nap || a.asleep || b.asleep || embrace)return 0;
     const one=box(a,'push'),two=box(b,'push');
-    if(one.y+one.h<=two.y || two.y+two.h<=one.y)return;
-    const [left,right]=previous[0]<=previous[1] ? [a,b] : [b,a];
-    const width=(one.w+two.w)/2;
+    return one.y+one.h<=two.y || two.y+two.h<=one.y ? 0 : (one.w+two.w)/2;
+  }
+  function separate(a,b,previous){
+    const width=bodyGap(a,b);
+    if(!width)return;
+    const leftFirst=previous[0]===previous[1] ? a.x<=b.x : previous[0]<previous[1];
+    const [left,right]=leftFirst ? [a,b] : [b,a];
     const overlap=width-(right.x-left.x);
     if(overlap<=0)return;
     const L=left.x,R=right.x;
     const low=Math.max(55,Math.min(905-width,(L+R-width)/2));
     left.x=low;right.x=low+width;
-    if(left.v2.dash && left.v2.direction>0 && left.x<L){left.v2.dash=0;left.v2.move=0;}
-    if(right.v2.dash && right.v2.direction<0 && right.x>R){right.v2.dash=0;right.v2.move=0;}
+    if(left.x<L){
+      if(left.vx>0)left.vx=0;
+      if(left.v2?.move>0)left.v2.move=0;
+      if(left.v2?.dash && left.v2.direction>0)left.v2.dash=0;
+    }
+    if(right.x>R){
+      if(right.vx<0)right.vx=0;
+      if(right.v2?.move<0)right.v2.move=0;
+      if(right.v2?.dash && right.v2.direction<0)right.v2.dash=0;
+    }
+  }
+  function strikeLevel(attack){
+    const step=pedroStep(attack);
+    return step?.upper || !step?.low && attack.name.startsWith('punch') ? 'upper' : 'low';
   }
   function canBlock(b,level){
     return defending(b) && b.v2.crouch===(level==='low');
@@ -650,8 +670,7 @@ const combat2 = (() => {
           (!(step?.grab || attack.directional==='ultimate') || target.y===ground) &&
           !(actor.kind===8 && (target.asleep || target.sleepRecovery))){
         attack.used=true;
-        const upper=step?.upper || !step?.low && attack.name.startsWith('punch');
-        contacts.push({actor,target,attack,point,blocked:!step?.grab && canBlock(target,upper ? 'upper' : 'low')});
+        contacts.push({actor,target,attack,point,blocked:!step?.grab && canBlock(target,strikeLevel(attack))});
       }
     }
     for(const {actor,target,attack,blocked,point} of contacts){
@@ -873,6 +892,6 @@ const combat2 = (() => {
   }
   mount();
   return {active,selected,start,attach,state,advance,keyboard,release,input,holdsGuard,defending,basic,move,afterMomentum,timers,
-    resolve,box,pose,drawDebug,drawDebugOverlay,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact,
+    resolve,separate,bodyGap,box,pose,strikeLevel,drawDebug,drawDebugOverlay,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact,
     padInput,setPaused,isPaused:()=>menu,balance,maxHP,gravity,wall,impact,recordDamage,perfectGuard,debugContact};
 })();

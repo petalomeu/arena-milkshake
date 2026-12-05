@@ -41,6 +41,18 @@ const championCombatStyles = [
   ['Rastro do Judoca','kick1',1.20,1.25,1.19,1.20]
 ].map(([name,finisher,walk,accel,dash,air])=>({name,finisher,walk,accel,dash,air}));
 
+// Desired range, patience, guard bias, bait frequency, poke, whiff punish and preferred special.
+const championCPUStyles=[
+  [83,.38,.96,.22,'punch1','punch3',1], [88,.54,1.10,.28,'punch1','kick2',1],
+  [116,.34,.82,.24,'kick2','kick3',1], [143,.65,1.06,.42,'kick2','kick3',2],
+  [103,.71,1.24,.32,'punch2','punch3',1], [90,.61,1.20,.44,'punch1','kick2',2],
+  [119,.52,.97,.26,'kick2','punch3',1], [150,.78,1.06,.40,'kick2','kick2',2],
+  [162,.86,1.25,.53,'punch1','kick2',2], [88,.66,1.16,.33,'punch2','punch3',1],
+  [139,.79,1.15,.42,'punch2','kick2',1], [91,.29,.81,.30,'kick1','kick2',2],
+  [173,.87,1.22,.54,'kick2','kick3',1], [119,.60,.96,.48,'punch2','kick2',2],
+  [101,.58,1.07,.31,'punch2','punch3',1], [85,.40,.92,.48,'kick1','kick2',2]
+].map(([range,patience,guard,bait,poke,punish,special])=>({range,patience,guard,bait,poke,punish,special}));
+
 const pedroCombos = {
   investida:{name:'Investida Sertaneja',command:['punch1','forward','kick3'],hits:[
     {move:'punch2',art:'shoulder',damage:12,push:85,reach:97,center:101},

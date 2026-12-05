@@ -26,6 +26,44 @@ const championAnimations = (() => {
     combo:[[0,null,-5,0,-.08,.90],[.37,null,0,-4,.09,1.04],[.68,null,5,-2,.11,1.02],[1,null,0,0,0,1]]
   };
   const duration={idle:1.82,entry:1.12,taunt:.92,victory:1.15,defeat:.76,fatigue:1.14,reaction:.22};
+  // Each pair describes a taunt and a celebration built from the champion's own poses.
+  const personality=[
+    [['idle','horn-raise','horn-play','horn-raise','idle'],['guard','horn-raise','horn-play','pedro-fist']],
+    [['guard','milk-sip','milk-sip','idle'],['guard','hug','milk-sip']],
+    [['guard','run','idle'],['run','jump','guard']],
+    [['guard','kick','idle'],['walk','kick','jump','idle']],
+    [['idle','call','guard'],['guard','call','idle']],
+    [['guard','teleport','idle'],['teleport','jump','guard']],
+    [['guard','call','idle'],['guard','call','punch','idle']],
+    [['idle','pill','idle'],['pill','jump','idle']],
+    [['guard','sleep','rise'],['guard','rise','sleep']],
+    [['guard','cheese','guard'],['guard','cheese','idle']],
+    [['idle','guard','idle'],['guard','punch','guard']],
+    [['idle','jump','idle'],['run','jump','jump','idle']],
+    [['guard','bat','idle'],['guard','bat','bat','idle']],
+    [['idle','wallet','idle'],['guard','wallet','wallet','idle']],
+    [['guard','coffee','coffee','idle'],['guard','coffee','coffee','idle']],
+    [['guard','kick','guard'],['run','kick','guard']],
+  ];
+  const steps=[{},{}];
+  function authored(kind,type,seconds,reduced=false){
+    const frames=personality[kind]?.[type==='taunt' ? 0 : type==='victory' ? 1 : -1];
+    if(!frames)return null;
+    const t=Math.max(0,seconds)/(type==='taunt' ? 1.20 : 1.95);
+    const phase=reduced ? type==='taunt' ? Math.floor(frames.length/2) : frames.length-1
+      : Math.min(frames.length-1,Math.floor(t*frames.length));
+    return frames[phase];
+  }
+  function movementFrame(a,state,count){
+    if(count<2)return 0;
+    const p=steps[a.i];
+    if(p.kind!==a.kind || p.warp!==a.warp || p.state!==state || Math.abs(a.x-p.x)>62)p.distance=0;
+    else p.distance+=Math.abs(a.x-p.x);
+    Object.assign(p,{x:a.x,state,kind:a.kind,warp:a.warp});
+    const stride=championStyles[a.kind].stride*(state==='run' ? .84 : .59);
+    return Math.floor(p.distance/stride*count)%count;
+  }
+  function reset(){for(const p of steps)p.kind=-1;}
   const neutral={sprite:null,index:0,x:0,y:0,tilt:0,scale:1};
   function sample(kind,type,seconds,reduced=false){
     const frames=tracks[type],gesture=gestures[kind];
@@ -44,5 +82,5 @@ const championAnimations = (() => {
     if(reduced)return {...neutral,sprite:type==='combo' ? null : type==='victory' ? victory : type==='defeat' ? 'fall' : null};
     return {sprite,index:Math.floor(t*7),x:value(2)*weight,y:value(3)*weight,tilt:value(4)*weight,scale:1+(value(5)-1)*weight};
   }
-  return {sample};
+  return {sample,authored,movementFrame,reset};
 })();
