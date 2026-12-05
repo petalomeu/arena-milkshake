@@ -27,6 +27,9 @@ const combatPresentation = (() => {
   const edge=29;
   const clamp=(n,min,max)=>Math.max(min,Math.min(max,n));
   const ratio=n=>clamp(n/100,0,1);
+  const lifeRatio=(hp,limit)=>clamp(hp/limit,0,1);
+  const rearColors=['#d8806e','#a990eb'];
+  const notices={perfectGuard:'DEFESA PERFEITA',wallBounce:'REBOTE NA PAREDE',breaker:'QUEBRA DE COMBO',airCombo:'COMBO AÉREO',fury:'FÚRIA DO RODEIO',throwEscape:'ESCAPOU DO LAÇO'};
   const font='"Barlow Condensed","Arial Narrow",sans-serif';
 
   function rect(ctx,x,y,w,h,color){
@@ -83,6 +86,14 @@ const combatPresentation = (() => {
       return;
     }
     if(event.type==='cast' || event.type==='finish' || event.intensity>=3)impactAt=clock;
+    if(notices[event.type]){
+      const notice=notes[event.type==='perfectGuard' ? event.target : event.player];
+      if(notice){notice.label=notices[event.type];notice.until=clock+.95;}
+      return;
+    }
+    if(event.type==='ultimate'){
+      const technique=techniques[event.player];technique.label='O Último Berrante';technique.until=clock+1.3;
+    }
     if(event.type==='cast'){
       const t=techniques[event.player];
       t.label=specialNames?.[event.kind]?.[event.slot-1];t.until=clock+.96;
@@ -100,6 +111,7 @@ const combatPresentation = (() => {
     if(!event.combo)return;
     const combo=combos[event.player];
     combo.damage=event.combo===1 || combo.hits!==event.combo-1 ? event.damage : combo.damage+event.damage;
+    combo.limit=event.maxHP ?? 100;
     combo.hits=event.combo;combo.until=clock+.93;combo.pulse=clock;
   }
   function damage(player){pristine[player]=false;}
@@ -120,11 +132,11 @@ const combatPresentation = (() => {
     if(phase==='countdown' && lastPhase!==phase)startRound();
     if(phase==='fight' || phase==='end'){
       for(let i=0;i<2;i++){
-        const actor=actors[i],m=meters[i],hp=ratio(actor.hp);
+        const actor=actors[i],m=meters[i],limit=actor.maxHP ?? 100,hp=lifeRatio(actor.hp,limit);
         const total=actor.hp+(bench?.[i]?.hp ?? 0);
-        if(total<(bench ? 200 : 100)-.01)pristine[i]=false;
+        if(total<limit*(bench ? 2 : 1)-.01)pristine[i]=false;
         if(m.kind!==actor.kind){
-          m.kind=actor.kind;m.hp=hp;m.life=hp;m.trail=hp;m.wait=0;m.attack=null;m.ready=[null,null];m.readyAt=[-10,-10];
+          m.kind=actor.kind;m.hp=hp;m.life=hp;m.trail=hp;m.wait=0;m.attack=null;m.ready=[null,null];m.readyAt=[-10,-10];m.supremeReady=false;m.supremeAt=-10;
         }else{
           if(hp<m.hp-.0001){m.trail=Math.max(m.trail,m.hp);m.wait=clock+.13;}
           m.hp=hp;
@@ -132,6 +144,11 @@ const combatPresentation = (() => {
           if(clock>=m.wait)m.trail=Math.max(hp,m.trail-dt*.48);
         }
         const attack=actor.v2?.attack;
+        if(actor.kind===0 && actor.v2){
+          const ready=actor.guardEnergy>=combat2.balance.ultimateCost && !actor.v2.cinematic;
+          if(ready && !m.supremeReady)m.supremeAt=clock;
+          m.supremeReady=ready;
+        }
         if(phase==='fight' && (attack?.directional || attack?.signature || attack?.pedro) && attack.id!==m.attack){
           m.attack=attack.id;techniques[i].label=actor.label;techniques[i].until=clock+.96;
           if(attack.directional==='ultimate'){
@@ -149,7 +166,8 @@ const combatPresentation = (() => {
   }
   function meter(ctx,actor,i){
     const x=i?543:78,y=32,w=339,h=11,theme=palettes[i],color=colors[i],m=meters[i];
-    const life=m.kind===actor.kind ? m.life : ratio(actor.hp);
+    const limit=actor.maxHP ?? 100,layered=limit>100;
+    const life=m.kind===actor.kind ? m.life : lifeRatio(actor.hp,limit);
     const critical=actor.hp>0 && actor.hp<=22;
     portrait(ctx,actor.kind,i?891:edge,16,40,color);
     type(ctx,actor.name.toUpperCase(),i?882:78,25,16,color,i?'right':'left',w);
@@ -157,14 +175,20 @@ const combatPresentation = (() => {
     ctx.strokeStyle=critical?'#ee8a7d':color+'8a';ctx.stroke();
     ctx.save();bevel(ctx,x,y,w,h,4);ctx.clip();
     rect(ctx,x,y,w,h,'#2c2339');
-    stripe(ctx,x,y,w,h,m.kind===actor.kind ? Math.max(m.trail,life) : life,i,'#d66a67');
+    const trail=m.kind===actor.kind ? Math.max(m.trail,life) : life;
     const fill=gradient(ctx,'life'+i,x,0,x+w,0,theme[i?2:0],theme[i?0:2],theme[1],.55);
-    stripe(ctx,x,y,w,h,life,i,fill);
+    const amount=layered && life>.5 ? (life-.5)*2 : life*(layered ? 2 : 1);
+    if(layered){
+      stripe(ctx,x,y,w,h,trail*2,i,'#b76261');
+      stripe(ctx,x,y,w,h,life*2,i,rearColors[i]);
+      if(trail>.5)stripe(ctx,x,y,w,life>.5 ? h : 2,(trail-.5)*2,i,'#fff2ce91');
+    }else stripe(ctx,x,y,w,h,trail,i,'#d66a67');
+    if(!layered || life>.5)stripe(ctx,x,y,w,h,amount,i,fill);
     if(critical){
       ctx.globalAlpha=motion.matches ? .27 : .23+Math.sin(clock*5)*.12;
-      stripe(ctx,x,y,w,h,life,i,'#ed535c');ctx.globalAlpha=1;
+      stripe(ctx,x,y,w,h,amount,i,'#ed535c');ctx.globalAlpha=1;
     }
-    stripe(ctx,x,y,w,1,life,i,'#ffffff52');
+    stripe(ctx,x,y,w,1,amount,i,'#ffffff52');
     ctx.restore();
     for(let j=0;j<Math.max(2,Math.min(wins[i],3));j++){
       const px=(i?550:410)+(i?1:-1)*j*10,py=52;
@@ -177,7 +201,7 @@ const combatPresentation = (() => {
     }
     if(wins[i]>3)type(ctx,'×'+wins[i],i?590:370,56,10,color);
   }
-  function reserve(ctx,item,i){
+  function reserve(ctx,item,i,limit){
     if(!item)return;
     const y=51,color=colors[i],ready=item.hp>0 && item.cooldown<=0;
     portrait(ctx,item.kind,i?859:78,y,23,ready ? color : '#7f748d');
@@ -185,7 +209,7 @@ const combatPresentation = (() => {
     type(ctx,item.hp<=0?'KO':ready?'PRONTO':Math.ceil(item.cooldown)+' s',
       i?853:107,y+9,10,ready?'#b9efce':'#ddd1e9',i?'right':'left');
     rect(ctx,left,y+13,80,3,'#453853');
-    stripe(ctx,left,y+13,80,3,ratio(item.hp),i,ready?color:'#9686a7');
+    stripe(ctx,left,y+13,80,3,lifeRatio(item.hp,limit),i,ready?color:'#9686a7');
   }
   function powerIcon(ctx,x,y,slot,color){
     ctx.save();ctx.translate(x,y);ctx.strokeStyle=color;ctx.lineWidth=1.4;ctx.beginPath();
@@ -229,6 +253,17 @@ const combatPresentation = (() => {
       ctx.beginPath();ctx.moveTo(at,py-6);ctx.lineTo(at+5,py-2);ctx.lineTo(at+3,py+4);
       ctx.lineTo(at,py+6);ctx.lineTo(at-3,py+4);ctx.lineTo(at-5,py-2);ctx.closePath();ctx.fill();
     }
+    if(actor.kind===0 && actor.v2){
+      const v=actor.v2,config=combat2.balance,meter=v.furyActive ? v.furyActive/config.furyDuration : (v.fury ?? 0)/config.furyMax;
+      const line=i?x+w-74:x;
+      rect(ctx,line,y-7,74,2,'#453049');
+      stripe(ctx,line,y-7,74,2,meter,i,v.furyActive?'#fff3c6':'#edb454');
+      if(v.fury>=config.furyMax || v.furyActive)type(ctx,'FÚRIA',i?x+w:x,y-10,10,'#ffcd7d',i?'right':'left');
+      if(m.supremeReady && clock-m.supremeAt<1.35){
+        ctx.globalAlpha=clamp((1.35-clock+m.supremeAt)*4,0,1);
+        type(ctx,'SUPREMO PRONTO',i?x+20:x+w-20,y+22,11,'#ffe4ac',i?'left':'right');ctx.globalAlpha=1;
+      }
+    }
   }
   function hud(ctx,{actors,bench,time,costs,cooldown,status}){
     ctx.save();
@@ -236,7 +271,7 @@ const combatPresentation = (() => {
     rect(ctx,0,hudHeight-69,960,69,gradient(ctx,'hudBottom',0,hudHeight-69,0,hudHeight,'#0d091400','#0d0914b5'));
     for(let i=0;i<2;i++){
       meter(ctx,actors[i],i);
-      reserve(ctx,bench?.[i],i);
+      reserve(ctx,bench?.[i],i,actors[i].maxHP ?? 100);
       energy(ctx,actors[i],i,costs,cooldown);
       const note=status?.(actors[i],i);
       if(note)type(ctx,note,i?960-edge:edge,hudHeight-54,12,colors[i],i?'right':'left',250);
@@ -251,7 +286,9 @@ const combatPresentation = (() => {
         ctx.globalAlpha=Math.min(1,(combo.until-clock)*5);
         const grow=motion.matches?0:Math.max(0,1-(clock-combo.pulse)*8)*5;
         type(ctx,combo.hits+' HITS',x,127,27+grow,colors[i],align,180,true);
-        type(ctx,Math.round(combo.damage)+'% DE DANO',x,142,13,'#eee0f7',align);
+        const damage=combo.damage*100/(combo.limit ?? 100);
+        const percent=combo.limit>100 ? damage.toFixed(1).replace('.',',') : Math.round(damage);
+        type(ctx,percent+'% DE DANO',x,142,13,'#eee0f7',align);
       }
       if(clock<note.until){ctx.globalAlpha=Math.min(1,(note.until-clock)*5);type(ctx,note.label,x,99,17,'#ffbc81',align);}
       if(technique.label && clock<technique.until){

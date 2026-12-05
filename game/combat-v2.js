@@ -3,6 +3,13 @@
 const combat2 = (() => {
   const tick = 1/60;
   const energy = {max:100,reserve:30,recharge:10,hit:8,blocked:4,escape:30,specialCosts:[0,45,65,0]};
+  const balance=Object.freeze({lifeLayer:100,layers:2,damage:.55,buffer:8,commandGap:15,commandSpan:29,
+    hitstop:Object.freeze([0,2,4,5,6]),comboLimit:6,comboScale:Object.freeze([1,.88,.76,.64,.52,.45]),cancel:Object.freeze([6,8,11]),
+    perfectGuard:4,breakerCost:50,counterStun:4,maxLaunches:1,maxBounces:1,
+    furyMax:100,furyDuration:480,furyDelay:180,furyDecay:8,furyDamage:1.10,
+    ultimateCost:100,ultimateTime:228,ultimateHorn:61,ultimateImpact:180});
+  const maxHP=balance.lifeLayer*balance.layers;
+  const debugEnabled=typeof location!=='undefined' && ['localhost','127.0.0.1','::1'].includes(location.hostname) && new URLSearchParams(location.search).has('boxes');
   const actions = ['left','right','jump','crouch','guard','punch1','punch2','punch3','kick1','kick2','kick3','special1','special2','tag'];
   const actionLabels = ['Esquerda','Direita','Pular','Agachar','Defesa dedicada','Soco fraco','Soco médio','Soco forte','Chute fraco','Chute médio','Chute forte','Especial 1','Especial 2','Trocar campeão'];
   const standard = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftRight','KeyQ','KeyW','KeyE','KeyA','KeyS','KeyD','KeyF','KeyG','KeyT'];
@@ -47,7 +54,8 @@ const combat2 = (() => {
   };
   const heldCodes = new Map();
   const localInput=createInputMixer(route);
-  let hostTick=0, accumulated=0, mode=false, menu=false;
+  const pending=[];
+  let hostTick=0, commandTick=0, accumulated=0, mode=false, menu=false, stopFrames=0, sequence=null;
   let remaps={};
   try {remaps=JSON.parse(localStorage.getItem('ure-combat-bindings') || '{}') || {};}catch {}
 
@@ -57,8 +65,8 @@ const combat2 = (() => {
       emergencyUsed:false,specialStun:0,repetition:null};
   }
   function attach() {
-    hostTick=0; accumulated=0; heldCodes.clear(); localInput.clear(); menu=false;
-    fighters.forEach(a=>{a.v2=state();a.guardEnergy=energy.reserve;});
+    hostTick=commandTick=0;accumulated=0;stopFrames=0;sequence=null;pending.length=0;heldCodes.clear();localInput.clear();menu=false;
+    fighters.forEach(a=>{a.v2=state();a.hp=a.maxHP=maxHP;a.guardEnergy=energy.reserve;});
   }
   function awardContact(actor,blocked,repeated=false){
     const a=fighters[actor.i];
@@ -87,10 +95,13 @@ const combat2 = (() => {
       element.textContent+=' · '+map[4]+' + '+map[2]+' saída de canto';
       if(tagTeam.enabled)element.textContent+=' · '+map[13]+' trocar campeão';
       if(champion?.kind===0){
-        const keys={punch1:map[5],punch2:map[6],punch3:map[7],kick3:map[10],forward:'frente',crouch:map[3]};
+        const keys={punch1:map[5],punch2:map[6],punch3:map[7],kick3:map[10],forward:'frente',back:'trás',crouch:map[3]};
         for(const combo of Object.values(pedroCombos))element.textContent+=' · '+combo.name+' '+combo.command.map(action=>keys[action]).join(' → ');
         element.textContent+=' · Direcionais: frente + '+map[7]+'/'+map[9]+' · trás + '+map[6]+' · '+map[3]+' + '+map[5];
+        for(const move of Object.values(pedroDirectional))if(move.command)element.textContent+=' · '+move.name+' '+move.command.map(action=>keys[action]).join(' → ');
+        element.textContent+=' · Defesa + '+map[11]+' → '+map[12]+' O Último Berrante · Defesa + '+map[11]+' → '+map[5]+' Fúria';
       }else if(champion)element.textContent+=' · '+championCombatStyles[champion.kind].name+': '+map[10]+' → frente → '+map[5];
+      element.textContent+=' · Defesa + '+map[2]+' durante combo: quebra (50 energia, 1×) · Defesa + '+map[5]+' para escapar do laço';
       return element;
     }));
   }
@@ -104,8 +115,19 @@ const combat2 = (() => {
     accumulated=Math.min(.22,accumulated+elapsed);
     while(accumulated+1e-9>=tick && ['countdown','fight'].includes(phase)){
       accumulated=Math.max(0,accumulated-tick);
+      commandTick++;
+      if(stopFrames>0){setStop(stopFrames-1);continue;}
+      if(sequence){advanceSequence();continue;}
+      for(const event of pending.splice(0))input(...event);
       step(tick);
     }
+  }
+  function setStop(frames){
+    stopFrames=frames;
+    for(const a of fighters){if(frames)a.v2.impactStop=frames;else delete a.v2.impactStop;}
+  }
+  function impact(level,blocked=false){
+    if(phase==='fight' && !sequence)setStop(Math.max(stopFrames,Math.max(1,balance.hitstop[level]-(blocked ? 1 : 0))));
   }
   function cannotAct(a){return !a.hp || a.stun>0 || a.guardBreak>0 || a.frozen>0 || a.tumble>0 || a.snare>0 || a.asleep>0 || a.sleepRecovery>0 || a.bedWalk>0 || a.v2.block>0;}
   function holdsGuard(a,pressed=keys){return pressed.has(a.keys[3]);}
@@ -116,7 +138,11 @@ const combat2 = (() => {
   }
   function ladder(a,name){
     const current=a.v2.attack;
-    return current?.hit && !current.air && definitions[name].level===definitions[current.name].level+1;
+    if(!current?.hit || a.v2.chain>=balance.comboLimit)return false;
+    const from=definitions[current.name];
+    if(current.age>current.startup+from.active+balance.cancel[from.level-1])return false;
+    const step=pedroDirectional[current.directional];
+    return step?.follow ? definitions[name].level<3 : !step && definitions[name].level===definitions[current.name].level+1;
   }
   function timings(a,name,chaining=false,repeated=false){
     const p=profile(a), move=definitions[name];
@@ -135,9 +161,10 @@ const combat2 = (() => {
     const last=a.v2.repetition;
     const repeated=last?.name===name && last.count>=2;
     if(!last || last.name===name)a.v2.repetition={name,count:last ? last.count+1 : 1,ticks:60};
-    const {startup,recovery}=timings(a,name,chaining,repeated);
-    const windup=pedro ? Math.min(startup,pedro.part===0 ? 8 : 12) : startup;
-    if(!chaining){a.v2.chain=0;a.v2.chainClock=0;}
+    const timing=timings(a,name,chaining,repeated),unique=pedroDirectional[directional];
+    const windup=unique?.start ?? (pedro ? Math.min(timing.startup,pedro.part===0 ? 8 : 12) : timing.startup);
+    const recovery=unique?.recover ?? timing.recovery;
+    if(!chaining && !(a.v2.chainClock && b.v2?.juggle && b.stun)){a.v2.chain=0;a.v2.chainClock=0;}
     a.netActionId=(a.netActionId || 0)+1;a.netActionInput=inputSeq;
     a.v2.attack={name,age:0,startup:windup,recovery,used:false,hit:false,air,dashStrike,repeated,id:a.netActionId,inputSeq,
       ...(signature && {signature:true}),...(pedro && {pedro}),...(directional && {directional})};
@@ -220,10 +247,10 @@ const combat2 = (() => {
         running.command={inputSeq};
         return;
       }
-      if(ladder(a,name) && running.age>=running.startup+definitions[running.name].active){begin(a,b,name,false,false,inputSeq);return;}
+      if(ladder(a,name) && running.age>=running.startup+definitions[running.name].active){begin(a,b,name,a.y<ground,false,inputSeq);return;}
       const remaining=running.startup+definitions[running.name].active+running.recovery-running.age;
       if(remaining<=7 || definitions[name].level===definitions[running.name].level+1 && running.age>=running.startup-3){
-        a.v2.buffer={name,until:hostTick+8,inputSeq};
+        a.v2.buffer={name,until:hostTick+balance.buffer,inputSeq};
       }
       return;
     }
@@ -235,6 +262,10 @@ const combat2 = (() => {
   }
   function jumpNow(a){
     if(cornerEscape(a,fighters[1-a.i]))return;
+    const current=a.v2.attack;
+    if(current?.hit && current.directional==='hornLift' && current.age>=current.startup+definitions[current.name].active){
+      interrupt(a);a.v2.chainClock=60;
+    }
     if(cannotAct(a) || a.nap || a.charge || pupinhoJrCasting(a) || a.v2.attack || a.v2.dash || a.v2.escape || a.v2.crouch || keys.has(a.keys[3]))return;
     const grounded=a.y>=ground && a.vy>=0;
     if(!grounded && a.v2.jumps!==1)return;
@@ -301,26 +332,79 @@ const combat2 = (() => {
     a.v2.supremeKey={action,tick:hostTick};
     if(!previous || previous.action===action || hostTick-previous.tick>12)return true;
     a.v2.supremeKey=null;
-    if(a.guardEnergy<energy.max || a.v2.attack || a.action || a.recovery || a.v2.dash || a.v2.escape || a.charge || a.nap || embrace || cannotAct(a))return true;
-    a.guardEnergy=0;a.guardDelay=1;
+    if(a.guardEnergy<balance.ultimateCost || a.v2.attack || a.action || a.recovery || a.v2.dash || a.v2.escape || a.charge || a.nap || embrace || cannotAct(a))return true;
+    a.guardEnergy-=balance.ultimateCost;a.guardDelay=1;
     begin(a,b,'kick3',false,false,online?.handlingInput || 0,false,null,'ultimate');
-    emitCombatFX('cast',a,null,4,2,'kick');
     return true;
   }
-  function input(player,action,down){
+  function uniqueCommand(a,b,action,at){
+    if(a.kind!==0 && !debugEnabled)return false;
+    const v=a.v2,history=v.commands ??= [];
+    const front=(Math.sign(b.x-a.x)||a.face)>0 ? 'right' : 'left';
+    const token=action==='left' || action==='right' ? action===front ? 'forward' : 'back' : action;
+    history.push({token,at});if(history.length>3)history.shift();
+    if(a.kind!==0 || history.length<3 || a.y!==ground || cannotAct(a) || embrace || a.charge || v.escape || a.nap)return false;
+    const [first,middle,last]=history;
+    if(first.at>=middle.at || middle.at>=last.at || last.at-first.at>balance.commandSpan ||
+      middle.at-first.at>balance.commandGap || last.at-middle.at>balance.commandGap)return false;
+    const match=Object.keys(pedroDirectional).find(id=>pedroDirectional[id].command?.every((key,i)=>key===history[i].token));
+    if(!match)return false;
+    const running=v.attack;
+    if(running){
+      if(match!=='rodeoKick' || running.name!=='punch1' || running.used && !running.hit ||
+         running.age>running.startup+definitions.punch1.active+balance.buffer)return false;
+      running.uniqueFollow=match;
+    }else{
+      if(a.action>.12 || a.recovery || holdsGuard(a) || v.dash && match!=='charge')return false;
+      const move=pedroDirectional[match];
+      if(move.cost && a.guardEnergy<move.cost)return false;
+      if(move.cost){a.guardEnergy-=move.cost;a.guardDelay=1;}
+      v.dash=0;begin(a,b,move.move,false,false,online?.handlingInput || 0,false,null,match);
+    }
+    history.length=0;return true;
+  }
+  function rageCommand(a,action){
+    const v=a.v2;
+    if(a.kind!==0 || action!=='punch1' || !holdsGuard(a) || v.supremeKey?.action!=='special1' ||
+      hostTick-v.supremeKey.tick>balance.commandGap || v.fury<balance.furyMax || cannotAct(a) || v.attack || a.action)return false;
+    v.supremeKey=null;v.fury=0;v.furyActive=balance.furyDuration;
+    emitCombatFX('fury',a,null,3);combatCue('energy_release');return true;
+  }
+  function breaker(a,b){
+    const v=a.v2;
+    if(!holdsGuard(a) || !a.stun || !v.juggle || b.v2.chain<2 || v.breakerUsed || a.guardEnergy<balance.breakerCost)return false;
+    a.guardEnergy-=balance.breakerCost;a.guardDelay=1;v.breakerUsed=true;
+    a.stun=a.tumble=a.flash=v.specialStun=0;v.juggle=null;
+    a.vx=-a.face*160;a.vy=a.y<ground ? 125 : -120;
+    interrupt(b);b.v2.chain=b.v2.chainClock=0;applyStun(b,.24,false);b.vx=a.face*220;
+    emitCombatFX('breaker',a,b,3);combatCue('energy_release');return true;
+  }
+  function input(player,action,down,at=commandTick){
     if(!actions.includes(action) || phase!=='fight')return;
     if(action==='tag'){if(down)tagTeam.swap(player);return;}
     const a=fighters[player],b=fighters[1-player],v=a.v2;
     if(!v)return;
+    if(sequence){
+      if(sequence.type==='grab' && player===sequence.target && sequence.age<=10 && action==='punch1' && down && holdsGuard(a))endSequence(true);
+      if(action==='guard'){if(down)keys.add(a.keys[3]);else keys.delete(a.keys[3]);}
+      return;
+    }
+    if(stopFrames){
+      if(pending.length<40)pending.push([player,action,down,at]);
+      else if(!down && keyByAction[action]!==undefined)keys.delete(a.keys[keyByAction[action]]);
+      return;
+    }
     const physical=a.keys[keyByAction[action]];
     if(physical){
       if(keys.has(physical)===down)return;
       if(down)keys.add(physical);else keys.delete(physical);
     }
+    if(action==='guard')v.guardAt=down ? hostTick : -99;
+    if(down && (rageCommand(a,action) || uniqueCommand(a,b,action,at)))return;
     if(down && pedroCommand(a,b,action))return;
     if(action==='crouch'){v.crouch=down;if(down && a.kind===9 && !cannotAct(a))a.orsiStood=true;return;}
     if(action==='jump'){
-      if(down)jumpNow(a);
+      if(down && !breaker(a,b))jumpNow(a);
       else if(v.jumps===1 && !v.airCut && a.vy<0 && !cannotAct(a)){a.vy*=.56;v.airCut=true;}
       return;
     }
@@ -411,9 +495,10 @@ const combat2 = (() => {
       a.x+=v.direction*p.dash*(v.direction===a.face ? 1 : .88)*dt;
       return;
     }
-    if(v.attack?.signature && !v.attack.used && v.attack.age<v.attack.startup+definitions[v.attack.name].active){
+    const advance=pedroDirectional[v.attack?.directional]?.advance;
+    if((v.attack?.signature || advance) && !v.attack.used && v.attack.age<v.attack.startup+definitions[v.attack.name].active){
       const gap=(b.x-a.x)*a.face;
-      const stride=Math.min(p.dash*1.26,Math.max(0,gap-62)/dt)*(a.slow>0 ? .60 : 1);
+      const stride=Math.min((advance || p.dash*1.26)*(a.kind===0 && v.furyActive ? 1.12 : 1),Math.max(0,gap-62)/dt)*(a.slow>0 ? .60 : 1);
       v.move=a.face*stride;
       a.x+=v.move*dt;
       return;
@@ -438,6 +523,13 @@ const combat2 = (() => {
     if(wasAirborne && a.y===ground){a.v2.jumps=0;a.v2.airCut=false;}
     if(a.y<104){a.y=104;a.vy=Math.max(0,a.vy);}
     if(a.y>=ground && a.vy===0)a.v2.jumps=0;
+  }
+  function gravity(a){return 1300*(1+Math.min(4,Math.max(0,(a.v2?.juggle?.hits ?? 0)-2))*.12);}
+  function wall(a){
+    const j=a.v2?.juggle;
+    if(!j?.wall || j.bounces>=balance.maxBounces || !a.stun)return false;
+    j.wall=false;j.bounces++;a.vx*=-.69;a.vy=-250;
+    emitCombatFX('wallBounce',fighters[1-a.i],a,3);combatCue('heavy_collision');return true;
   }
   function box(a,type){
     const p=profile(a), state=a.v2;
@@ -485,6 +577,45 @@ const combat2 = (() => {
   function canBlock(b,level){
     return defending(b) && b.v2.crouch===(level==='low');
   }
+  function perfectGuard(b,consume=false){
+    const perfect=b.v2.guardAt!==undefined && hostTick-b.v2.guardAt<balance.perfectGuard && hostTick>=b.v2.guardAt;
+    if(perfect && consume)b.v2.guardAt=-99;
+    return perfect;
+  }
+  function beginSequence(type,actor,target){
+    const move=actor.v2.attack;
+    const length=type==='ultimate' ? balance.ultimateTime : 32;
+    sequence={type,age:0,length,player:actor.i,target:target.i,targetX:target.x,move:move.directional};
+    actor.v2.cinematic={type,age:0,length};
+    interrupt(target);target.vx=target.vy=0;actor.vx=0;target.face=-actor.face;actor.v2.move=0;
+    if(type==='ultimate')emitCombatFX('ultimate',actor,target,4,2,'kick');
+  }
+  function endSequence(escaped=false){
+    const {player,target}=sequence,a=fighters[player],b=fighters[target];
+    delete a.v2.cinematic;sequence=null;interrupt(a);
+    if(escaped){a.recovery=.23;b.vx=a.face*145;emitCombatFX('throwEscape',b,a,2);}
+    else a.recovery=.18;
+    if(a.hp && b.hp)for(const fighter of fighters)if(fighter.v2.guardAt!==undefined)fighter.v2.guardAt=-99;
+    for(const fighter of fighters)for(const index of [0,1,2])keys.delete(fighter.keys[index]);
+  }
+  function advanceSequence(){
+    const s=sequence,a=fighters[s.player],b=fighters[s.target],move=pedroDirectional[s.move];
+    const age=++s.age;a.v2.cinematic.age=age;
+    const finisher=s.type==='ultimate',contact=finisher ? balance.ultimateImpact : 24;
+    if(finisher && age===balance.ultimateHorn)playClip('horn');
+    if(!finisher && age<contact){
+      const turn=Math.sin(Math.PI*age/contact);
+      b.x=Math.max(55,Math.min(905,s.targetX-a.face*turn*32));b.y=ground-turn*38;
+    }
+    if(age===contact){
+      hit(a,b,move.damage,move.push,.42,true,false,0,finisher ? 'v2_kick_heavy' : 'v2_punch_heavy',true);
+      if(b.hp){b.tumble=.45;b.vy=finisher ? -345 : -275;}
+      if(finisher)emitCombatFX('ultimateImpact',a,b,4,2,'kick');
+      else emitCombatFX('rodeo',a,b,3);
+    }
+    if(age>=contact && b.hp)applyMomentum(b,tick);
+    if(age>=s.length)endSequence();
+  }
   function resolve(previous,exceptions){
     const [a,b]=fighters;
     if(!exceptions)separate(a,b,previous);
@@ -494,26 +625,32 @@ const combat2 = (() => {
       if(!attack)continue;
       if(cannotAct(actor) || actor.nap || actor.charge || embrace){interrupt(actor);continue;}
       const area=box(actor,'hit'),step=pedroStep(attack);
-      if(!attack.used && area && target.hp && !target.v2.escape && (!step?.grab || target.y===ground) && (intersects(area,box(target,'hurt')) || intersects(area,box(target,'head'))) &&
+      const hurt=area && [box(target,'hurt'),box(target,'head')].find(candidate=>intersects(area,candidate));
+      if(!attack.used && area && hurt && target.hp && !target.v2.escape && !target.v2.juggle?.protected &&
+          (!(step?.grab || attack.directional==='ultimate') || target.y===ground) &&
           !(actor.kind===8 && (target.asleep || target.sleepRecovery))){
         attack.used=true;
         const upper=step?.upper || !step?.low && attack.name.startsWith('punch');
-        contacts.push({actor,target,attack,blocked:!step?.grab && canBlock(target,upper ? 'upper' : 'low')});
+        const x=(Math.max(area.x,hurt.x)+Math.min(area.x+area.w,hurt.x+hurt.w))/2;
+        const y=(Math.max(area.y,hurt.y)+Math.min(area.y+area.h,hurt.y+hurt.h))/2;
+        contacts.push({actor,target,attack,point:{x,y},blocked:!step?.grab && canBlock(target,upper ? 'upper' : 'low')});
       }
     }
-    for(const {actor,target,attack,blocked} of contacts){
+    for(const {actor,target,attack,blocked,point} of contacts){
       const data=definitions[attack.name];
       if(blocked){
-        emitCombatFX('block',actor,target,data.level,0,attack.name.startsWith('punch') ? 'punch' : 'kick');
+        const perfect=perfectGuard(target,true);
+        impact(data.level,true);
+        emitCombatFX(perfect ? 'perfectGuard' : 'block',actor,target,data.level,0,attack.name.startsWith('punch') ? 'punch' : 'kick',0,0,undefined,point);
         if(actor.v2.repetition?.name!==attack.name)actor.v2.repetition={name:attack.name,count:1,ticks:60-attack.age};
-        const cost=[7,11,16][data.level-1];
+        const cost=perfect ? 0 : [7,11,16][data.level-1];
         target.guardEnergy=Math.max(0,target.guardEnergy-cost);target.guardDelay=1;
         awardContact(actor,true,attack.repeated);
         if(!target.guardEnergy)breakGuard(target);
         else{
-          target.v2.block=Math.max(target.v2.block,data.block);
+          target.v2.block=Math.max(target.v2.block,perfect ? 2 : data.block);
           target.blockFlash=.18;
-          target.vx=actor.face*data.push*.24;
+          target.vx=actor.face*data.push*(perfect ? .08 : .24);
           combatCue('block');
           effects.push({kind:'basic-impact',owner:actor.i,x:target.x-actor.face*24,y:target.y-88,time:0,defended:true});
         }
@@ -523,24 +660,39 @@ const combat2 = (() => {
       const p=profile(actor);
       const force=p.force*(actor.ascended ? 1.28 : actor.baby>0 ? 1.13 : 1)*(actor.kind===14 && attack.name==='punch3' ? 1.12 : 1);
       const step=pedroStep(attack);
-      const comboScale=attack.signature ? .68 : Math.max(.60,1-actor.v2.chain*.16);
+      if(step?.grab || attack.directional==='ultimate'){
+        beginSequence(step.grab ? 'grab' : 'ultimate',actor,target);return;
+      }
+      const comboScale=balance.comboScale[Math.min(balance.comboLimit-1,actor.v2.chain)];
       const power=['light','mid','heavy'][data.level-1];
       const contact=(attack.name.startsWith('punch') ? 'punch_' : 'kick_')+power;
-      attack.hit=hit(actor,target,(step?.damage ?? data.damage*comboScale)*p.force,
-        (step?.push ?? data.push)*force,(data.stun+(attack.pedro?.part===0 ? 5 : data.level<3 ? 1 : 0))*tick,Boolean(step?.grab),false,0,'v2_hit_'+contact,true);
+      const stun=Math.max(6,data.stun+(attack.pedro?.part===0 ? 5 : data.level<3 ? 1 : 0)-Math.max(0,actor.v2.chain-2)*3);
+      attack.hit=hit(actor,target,(step?.damage ?? data.damage)*comboScale*p.force,
+        (step?.push ?? data.push)*force,stun*tick,false,false,0,'v2_hit_'+contact,true,'upper',point);
       if(!attack.hit || target.hp===wasHit)continue;
       if(actor.v2.repetition?.name!==attack.name)actor.v2.repetition={name:attack.name,count:1,ticks:60-attack.age};
       actor.v2.chain++;
       actor.v2.chainClock=60;
+      const juggle=target.v2.juggle ??= {hits:0,launches:0,bounces:0,wall:false};
+      juggle.hits++;
+      if(attack.air && actor.v2.chain>1)emitCombatFX('airCombo',actor,target,2);
+      if(step?.bounce && juggle.bounces<balance.maxBounces)juggle.wall=true;
+      if(step?.launch && target.hp && !furtivaArmored(target) && juggle.launches<balance.maxLaunches){
+        juggle.launches++;target.tumble=.42;target.vy=-step.launch;
+      }
+      if(actor.v2.chain>=balance.comboLimit){
+        juggle.protected=true;target.vx=actor.face*280;target.vy=-210;target.tumble=.34;
+      }
+      if(attack.directional && ['charge','hornLift','stomp','rodeoKick'].includes(attack.directional)){
+        emitCombatFX('rodeo',actor,target,data.level,0,attack.name.startsWith('kick') ? 'kick' : 'punch',0,0,undefined,point);
+        combatCue(attack.directional==='stomp' ? 'ground_impact' : 'heavy_collision');
+      }
       if(attack.dashStrike){
         const disarmed=target.kind===10 && target.printedTier>=0;
         if(disarmed)target.printedTier=-1;
         effects.push({kind:'dash-impact',owner:actor.i,champion:actor.kind,x:target.x-actor.face*20,y:target.y-92,
           face:actor.face,disarmed,time:0});
       }
-      if(attack.directional==='ultimate' && target.hp)emitCombatFX('finish',actor,target,4,2,'kick');
-      if(step?.grab && target.hp && !furtivaArmored(target)){target.tumble=.31;target.vy=-125;}
-      if(step?.launch && target.hp && !furtivaArmored(target)){target.tumble=.48;target.vy=-step.launch;}
       if((data.low || attack.name==='kick3' && [2,9,14].includes(actor.kind)) && target.hp && !furtivaArmored(target)){
         target.tumble=.48;target.vy=-155;
       }
@@ -556,11 +708,15 @@ const combat2 = (() => {
         emitCombatFX('whiff',actor,null,data.level,0,attack.name.startsWith('punch') ? 'punch' : 'kick');
       }
       if(attack.age>=attack.startup+data.active && continuePedro(actor,fighters[1-actor.i],attack))continue;
+      if(attack.uniqueFollow && attack.hit && attack.age>=attack.startup+data.active){
+        begin(actor,fighters[1-actor.i],pedroDirectional[attack.uniqueFollow].move,false,false,attack.inputSeq,true,null,attack.uniqueFollow);
+        continue;
+      }
       if(signatureOpener(attack) && attack.age>=attack.startup+data.active &&
           signatureFollowUp(actor,fighters[1-actor.i],attack))continue;
       const next=v.buffer && v.buffer.until>=hostTick ? v.buffer.name : '';
       if(next && ladder(actor,next) && attack.age>=attack.startup+data.active){
-        begin(actor,fighters[1-actor.i],next,false,false,v.buffer.inputSeq);
+        begin(actor,fighters[1-actor.i],next,actor.y<ground,false,v.buffer.inputSeq);
       }else if(attack.age>=attack.startup+data.active+attack.recovery){
         const sequence=v.buffer?.inputSeq;
         v.attack=null;v.buffer=null;
@@ -575,14 +731,22 @@ const combat2 = (() => {
     hostTick++;
     for(const a of fighters){
       const s=a.v2;
+      if(s.juggle && a.y===ground && !a.stun && !a.tumble && a.vy>=0)s.juggle=null;
+      if(s.furyActive>0)s.furyActive--;
+      if(s.fury>0 && hostTick-(s.furyLast ?? 0)>=balance.furyDelay)s.fury=Math.max(0,s.fury-balance.furyDecay*tick);
       if(s.repetition && --s.repetition.ticks<=0)s.repetition=null;
       for(const key of ['dash','dashWait','dashCombo','block','chainClock','escapeWait','energyNotice'])s[key]=Math.max(0,s[key]-1);
       if(!s.chainClock)s.chain=0;
       if(cannotAct(a)){s.dash=0;s.dashCombo=0;s.escape=0;s.move=0;}
     }
   }
+  function recordDamage(a,counter){
+    if(a.kind!==0 || a.v2.furyActive)return;
+    const v=a.v2;
+    v.fury=Math.min(balance.furyMax,(v.fury || 0)+8+Math.min(4,v.chain)*4+(counter ? 6 : 0));v.furyLast=hostTick;
+  }
   function drawDebug(){
-    if(!['localhost','127.0.0.1','::1'].includes(location.hostname))return;
+    if(!debugEnabled)return;
     const requested=new URLSearchParams(location.search).get('boxes');
     if(!requested)return;
     const choices=requested.split(',');
@@ -594,12 +758,33 @@ const combat2 = (() => {
       if(!candidate)continue;
       ctx.strokeStyle=color;ctx.strokeRect(candidate.x,candidate.y,candidate.w,candidate.h);
     }
+    ctx.restore();
+  }
+  function drawDebugOverlay(){
+    if(!debugEnabled)return;
+    ctx.save();ctx.fillStyle='#100c1ce8';
     for(const a of fighters){
       const m=a.v2.attack;
-      const detail=m ? m.name+' · '+m.age+'/'+m.startup+'/'+(m.startup+definitions[m.name].active)+' · '+definitions[m.name].damage+' dmg' : a.v2.dash ? 'dash' : a.v2.crouch ? 'agachado' : 'neutro';
-      text(detail,a.x,a.y-161,13,'white');
+      const d=m && definitions[m.name];
+      const detail=m ? m.name+' · '+m.age+'f (P'+m.startup+'/A'+d.active+'/R'+m.recovery+')'
+        : a.v2.dash ? 'dash' : a.v2.crouch ? 'agachado' : 'neutro';
+      const v=a.v2;
+      const debug=[v.cinematic ? v.cinematic.type+' · '+v.cinematic.age+'/'+v.cinematic.length+'f' : detail,
+        'HP '+a.hp.toFixed(1)+' · EN '+Math.floor(a.guardEnergy)+' · FÚRIA '+Math.floor(v.fury || 0),
+        'Combo '+v.chain+' · Dano '+(v.debugDamage ?? 0)+' · Total '+(v.debugCombo ?? 0)+' · '+(v.debugContact ?? '—'),
+        (v.commands ?? []).map(command=>command.token).join(' › '),
+        onlineFrames.fps+' FPS'+(online?.peerPing ? ' · '+Math.round(online.peerPing)+' ms' : '')];
+      const x=a.i ? 667 : 28;
+      ctx.fillStyle='#100c1ce8';ctx.fillRect(x,82,265,81);
+      debug.forEach((line,i)=>{if(line)text(line,x+9,97+i*14,10,'white','left',249);});
     }
     ctx.restore();
+  }
+  function debugContact(a,name,damage){
+    if(!debugEnabled)return;
+    const v=a.v2;
+    v.debugContact=name;v.debugDamage=Math.round(damage*100)/100;
+    v.debugCombo=Math.round(((v.chain ? v.debugCombo ?? 0 : 0)+damage)*100)/100;
   }
   function pose(a){
     const m=a.v2.attack;
@@ -669,6 +854,6 @@ const combat2 = (() => {
   }
   mount();
   return {active,selected,start,attach,state,advance,keyboard,release,input,holdsGuard,defending,basic,move,afterMomentum,timers,
-    resolve,box,pose,drawDebug,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact,
-    padInput,setPaused,isPaused:()=>menu};
+    resolve,box,pose,drawDebug,drawDebugOverlay,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact,
+    padInput,setPaused,isPaused:()=>menu,balance,maxHP,gravity,wall,impact,recordDamage,perfectGuard,debugContact};
 })();

@@ -1,5 +1,7 @@
 # Apresentação de combate
 
+O [piloto do Pedro](PEDRO.md) documenta as duas camadas de vida, o hitstop compartilhado e os avisos de defesa perfeita, rebote, quebra de combo e Fúria adicionados após este refinamento.
+
 ## Refinamento 16:9
 
 O mundo continua em 960 × 500 e é projetado em uma viewport 16:9, com coordenadas de interface de 960 × 540 e referência de exibição de 1920 × 1080. Em janelas com outra proporção, o Canvas centraliza a maior área 16:9 que cabe. O cenário se estende visualmente além da área jogável, com escala uniforme e a linha do piso alinhada aos pés. O HUD é desenhado em coordenadas de tela, após a câmera.
@@ -38,7 +40,7 @@ O Combate 2.0 continua resolvendo ações e colisões a 60 passos por segundo no
 
 No combate, use **Esc**, **Options/Menu** no controle ou o ícone central de pausa. Em **Configurações → Gráficos**, o hitstop pode ser desligado ou configurado nos níveis suave, padrão e intenso. O cronômetro e os marcadores de vitória pertencem ao duelo e às suas revanches, com o formato de partida já existente.
 
-O HUD exibe **COUNTER**, **PUNIÇÃO** em golpes que pegam o oponente na recuperação e **GUARDA QUEBRADA**. **PERFECT** anuncia uma vitória sem tomar dano. A defesa perfeita depende da futura regra de combate correspondente. Em duplas, a disponibilidade da reserva reflete a vida e a recarga da troca.
+O HUD exibe **COUNTER**, **PUNIÇÃO** em golpes que pegam o oponente na recuperação e **GUARDA QUEBRADA**. **PERFECT** anuncia uma vitória sem tomar dano. Em duplas, a disponibilidade da reserva reflete a vida e a recarga da troca.
 
 Os reflexos ficam nos pisos compatíveis da lanchonete, da Arena dos Campeões, da gráfica e do cofre. A fazenda e o Adélia usam sombras de contato. O nível baixo prioriza legibilidade, e os níveis superiores combinam camadas das arenas com iluminação e partículas adicionais. A qualidade adaptativa pode reduzir a densidade do Canvas e as camadas decorativas sob carga sustentada.
 

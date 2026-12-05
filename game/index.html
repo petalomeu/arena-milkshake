@@ -53,8 +53,11 @@
   </section>
   <section class="front-screen inner-screen" data-view="training" hidden>
     <h2>Treinamento</h2>
+    <label><input id="practice-life" type="checkbox" checked> Vida infinita</label>
+    <label><input id="practice-energy" type="checkbox" checked> Energia infinita</label>
+    <label>Adversário <select id="practice-dummy"><option value="cpu">CPU</option><option value="idle">Parado</option><option value="guard">Defesa em pé</option></select></label>
     <nav class="arena-navigation" aria-label="Treinamento">
-      <button type="button" id="practice-cpu">Praticar contra a máquina</button>
+      <button type="button" id="practice-cpu">Entrar no treino</button>
       <a href="fx-lab.html">Laboratório de efeitos</a>
       <button type="button" data-back>Voltar</button>
     </nav>
@@ -80,14 +83,14 @@
   <dt>PlayStation</dt><dd>No analógico direito, ←/→ dão socos, ↑/↓ dão chutes e as diagonais dão golpes fortes. L1/L2/R1/R2 defendem · □/△ especiais · ✕ pulo · ○ troca nas duplas · Options pausa.</dd>
   <dt>Combo no Combate 2.0</dt><dd>Chute forte → toque para o lado do oponente → soco fraco. O chute precisa acertar. No PlayStation, use diagonal inferior e depois ← no analógico direito, voltando ao centro entre os golpes.</dd>
   <dt>Combos do Pedro</dt><dd>Investida Sertaneja (soco fraco → frente → chute forte), Coice de Boiadeiro (soco fraco duas vezes → soco forte) e Tranco da Porteira (soco médio → agachar → chute forte). No PlayStation, use o movimento à esquerda e os golpes à direita.</dd>
-  <dt>Supremo do Pedro</dt><dd>Com a barra de energia cheia, segure a defesa e pressione os dois especiais juntos. No PlayStation, combine um botão traseiro com Quadrado + Triângulo.</dd>
+  <dt>O Último Berrante</dt><dd>Com a barra de energia cheia, segure a defesa e pressione os dois especiais juntos. No PlayStation, combine um botão traseiro com Quadrado + Triângulo.</dd>
   <dt>Provocação</dt><dd>Pressione o analógico direito (R3 no PlayStation).</dd></dl>
 </div></details>
 <details class="fx-settings"><summary>Gráficos</summary><div id="fx-options" class="fx-options">
   <label>Qualidade <select name="quality"><option value="low">Baixo</option><option value="medium">Médio</option><option value="high">Alto</option><option value="ultra">Ultra</option></select></label>
   <label><input type="checkbox" name="flashes"> Reduzir flashes</label>
   <label><input type="checkbox" name="shake"> Reduzir tremores e zoom</label>
-  <label>Hitstop <select name="hitstop"><option value="off">Desligado</option><option value="soft">Suave</option><option value="standard">Padrão</option><option value="strong">Intenso</option></select></label>
+  <label>Hitstop visual no Clássico <select name="hitstop"><option value="off">Desligado</option><option value="soft">Suave</option><option value="standard">Padrão</option><option value="strong">Intenso</option></select></label>
   <label><input type="checkbox" name="voices"> Vozes dos campeões</label>
   <label><input type="checkbox" name="performance"> Mostrar desempenho do duelo</label>
   <a href="fx-lab.html">Laboratório de efeitos</a>

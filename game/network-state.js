@@ -12,6 +12,7 @@ const ArenaWire=(()=>{
   Object.assign(v2Defaults,{airCut:false,crouch:false,emergencyUsed:false,lastLeft:-99,lastRight:-99,attack:null,buffer:null,repetition:null});
   const staticFields=new Set('i kind keys name subtitle portrait passive color crop'.split(' '));
   const actorNames=new Set(actorFields),v2Names=new Set(v2Fields);
+  const hostOnly=new Set(['commands','guardAt','furyLast','supremeKey','juggle','debugContact','debugDamage','debugCombo']);
   const phases=['countdown','fight','end'];
   const rounded=value=>{
     if(typeof value==='number')return Number.isFinite(value)?Math.round(value*1000)/1000:0;
@@ -39,7 +40,7 @@ const ArenaWire=(()=>{
     for(const [key,value] of Object.entries(object))if(!known.has(key) && !omit?.has(key))other[key]=rounded(value);
     return Object.keys(other).length?other:null;
   }
-  function packV2(state){return [fields(state,v2Fields,v2Defaults),extras(state,v2Names)];}
+  function packV2(state){return [fields(state,v2Fields,v2Defaults),extras(state,v2Names,hostOnly)];}
   function packActor(actor){return [actor.kind,fields(actor,actorFields,actorDefaults),extras(actor,actorNames,staticFields)];}
   function unpackActor([kind,vector,other]){
     const actor={...expand(vector,actorFields,actorDefaults),...other,kind};

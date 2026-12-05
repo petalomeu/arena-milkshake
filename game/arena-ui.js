@@ -233,10 +233,16 @@ const arenaUI = (() => {
     move('Clássico · teclas padrão','F · soco · R · chute · G / H · especiais');
     move('Especial 1',specials[kind][0]);move('Especial 2',specials[kind][1]);
     if(kind===0){
-      move('Combos','Investida · Q → frente → D / Coice · Q → Q → E / Tranco · W → ↓ → D');
-      move('Direcionais','Frente + E ou S · trás + W · agachado + Q');
-      move('Supremo','Defesa com energia cheia + F e G');
+      const tokens={punch1:'Q',punch2:'W',punch3:'E',kick3:'D',forward:'frente',back:'trás',crouch:'↓'};
+      for(const skill of [...Object.values(pedroCombos),...Object.values(pedroDirectional)]){
+        if(skill.command)move(skill.name,skill.command.map(action=>tokens[action]).join(' → ')+(skill.cost ? ' · '+skill.cost+' de energia' : ''));
+      }
+      move('Laço do Peão','Segure frente + E · o alvo pode usar defesa + Q no início da captura');
+      move('Direcionais','Frente + S · trás + W · agachado + Q');
+      move('Fúria do Rodeio','Com Fúria cheia, segure a defesa e pressione F → Q');
+      move('O Último Berrante','Com energia cheia, segure a defesa e pressione F + G');
     }else move('Combo no Combate 2.0','Chute forte → frente → soco fraco');
+    move('Quebra de combo','Com 50 de energia durante um combo, pressione defesa + pulo. Uma vez por campeão a cada round.');
     const note=document.createElement('p');note.className='move-full';
     note.textContent=characters[kind].passive || championStyles[kind].description;
     sheet.replaceChildren(name,list,note);
@@ -274,6 +280,9 @@ const arenaUI = (() => {
   document.querySelector('#practice-cpu').onclick=()=>{
     selectionOrigin='training';
     setPlayMode(true);document.querySelector('#cpu-difficulty').value='easy';
+    trainingConfig={life:document.querySelector('#practice-life').checked,energy:document.querySelector('#practice-energy').checked,
+      dummy:document.querySelector('#practice-dummy').value};
+    document.querySelector('#combat-rules').value='v2';
     setMatchFormat(false);show('characters');
   };
   document.querySelector('#room-code').addEventListener('keydown',event=>{

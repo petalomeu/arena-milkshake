@@ -3,7 +3,8 @@
 const arenaFX = (()=>{
   const presets={low:{cap:72,burst:6,trail:1},medium:{cap:180,burst:12,trail:2},high:{cap:360,burst:20,trail:3},ultra:{cap:640,burst:30,trail:4}};
   const kinds=['spark','dust','ring','heart','crystal','bolt','smoke','coin','wave','cross','ember','drop','star','pixel','grid','quake','shadow','ribbon'];
-  const types=new Set(['hit','counter','punish','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard','windup','swing','settle','combo','guardBreak','roundResult']);
+  const types=new Set(['hit','counter','punish','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard','windup','swing','settle','combo','guardBreak','roundResult',
+    'perfectGuard','wallBounce','breaker','airCombo','fury','rodeo','ultimate','ultimateImpact','throwEscape']);
   const contacts=new Set(['hit','counter','block','whiff','finish']);
   const personalities=new Set(['entry','victory','defeat','taunt','fatigue']);
   const pool=Array.from({length:640},()=>({}));
@@ -94,12 +95,14 @@ const arenaFX = (()=>{
       slot:event.slot===2 ? 2 : event.slot===1 ? 1 : 0,move:event.move==='kick' ? 'kick' : 'punch',
       player:event.player===1 ? 1 : 0,target:event.target===1 ? 1 : event.target===0 ? 0 : null};
     if(damage>0)valid.damage=Math.round(damage*1000)/1000;
+    if(Number.isFinite(event.maxHP) && event.maxHP>100)valid.maxHP=limit(event.maxHP,100,1000);
+    if(event.fixed===true)valid.fixed=true;
     if(combo>0)valid.combo=combo;
     if(event.type==='roundResult' && typeof event.perfect==='boolean')valid.perfect=event.perfect;
     return valid;
   }
   function shapeFor(e,p){
-    if(e.type==='block' || e.type==='guard' || e.type==='guardBreak')return p.guard;
+    if(e.type==='block' || e.type==='perfectGuard' || e.type==='guard' || e.type==='guardBreak')return p.guard;
     if(e.type==='step')return p.step;
     if(e.type==='land')return p.land;
     if(e.type==='dash' || e.type==='tag')return p.dash;
@@ -139,6 +142,15 @@ const arenaFX = (()=>{
     if(e.type==='roundResult')return true;
     const p=characterFXProfiles[e.kind],s=presets[settings.quality];
     const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='punish' || e.type==='finish';
+    if(['fury','rodeo','ultimateImpact','perfectGuard','wallBounce','breaker','throwEscape'].includes(e.type)){
+      const ground=e.type==='fury' || e.type==='ultimateImpact';
+      burst(e,ground ? 'dust' : e.type==='rodeo' ? 'wave' : shape,s.burst,1.15);
+      burst(e,ground || e.type==='rodeo' ? 'ember' : 'spark',Math.ceil(s.burst*.6),.8);
+      ring(e,ground);impactAudio?.(e);
+      if(e.type==='ultimateImpact')screen={...e,power:4.8,at:clock};
+      return true;
+    }
+    if(e.type==='airCombo' || e.type==='ultimate')return true;
     if(personalities.has(e.type)){
       captions[e.player]={x:e.x,y:e.type==='entry' ? 320 : 170,color:p.secondary,line:p[e.type],
         started:clock,until:clock+1.85,type:e.type,kind:e.kind,variant:e.type==='taunt' ? taunts[e.player]++ : 0};
@@ -167,9 +179,9 @@ const arenaFX = (()=>{
     if(hit){
       const power=e.intensity*p.weight;
       if(!screen || power>=screen.power*.75 || clock-screen.at>.08)screen={...e,power,at:clock,heat:p.heat && e.slot>0};
-      if(e.target!==null)reactions[e.target]={at:clock,color:p.secondary,intensity:e.intensity,type:e.type};
+      if(e.target!==null)reactions[e.target]={at:clock,color:p.secondary,intensity:e.intensity,type:e.type,face:e.face};
       if(!reduced.matches){
-        hitstopUntil=Math.max(hitstopUntil,clock+[0,.032,.052,.073,.105][Math.round(e.intensity)]*hitstopScale[settings.hitstop]);
+        if(!e.fixed)hitstopUntil=Math.max(hitstopUntil,clock+[0,.032,.052,.073,.105][Math.round(e.intensity)]*hitstopScale[settings.hitstop]);
         if(e.type==='finish')slowUntil=clock+.39;
       }
     }
@@ -211,10 +223,7 @@ const arenaFX = (()=>{
       move:kick ? 'kick' : 'punch'};
     emit(event);
     if(stage===1 && attack.signature)emit({...event,type:'combo'});
-    if(attack.directional==='ultimate'){
-      if(stage===0)cinema={...event,type:'ultimate',x:a.x,y:a.y-105,at:clock,length:.62};
-      if(stage===1)emit({...event,type:'land',y:a.y,intensity:4});
-    }
+    if(stage===1 && attack.directional==='stomp')emit({...event,type:'land',y:a.y,intensity:4});
   }
   function observe(actors,phase,ground,options={}){
     if(!phases.includes(phase))return;
@@ -306,6 +315,11 @@ const arenaFX = (()=>{
       }
     }
     if(actors?.length===2 && typeof combatView!=='undefined'){
+      const caster=actors.find(a=>a.v2?.cinematic?.type==='ultimate');
+      if(caster && !reduced.matches && settings.quality!=='low'){
+        const shot=caster.v2.cinematic,t=shot.age/shot.length;
+        cue=Math.max(cue,Math.sin(t*Math.PI)*.087);focus=caster.x;
+      }
       viewHeight=combatView.config.height;
       const view=combatView.update(actors,ground,dt,{cue,focus,shakeX,shakeY,reduced:reduced.matches});
       zoom=view.scale;offsetX=view.x;offsetY=view.y;
@@ -468,9 +482,14 @@ const arenaFX = (()=>{
       ? (clock+a.i*.19)%1.10 : type==='idle' ? clock+a.i*.23 : matching ? clock-cue.started : 0;
     return {type,seconds,variant:matching ? cue.variant : 0,...championAnimations.sample(a.kind,type,seconds,reduced.matches)};
   }
+  function hitReaction(a){
+    const r=reactions[a.i];
+    if(!r || reduced.matches || !a.hp || !a.stun)return 0;
+    return r.face*Math.max(0,1-(clock-r.at)/.23)*r.intensity*.026*(a.y<392 ? 1.24 : 1);
+  }
   function stats(){return {active,peak,cap:Math.floor(presets[settings.quality].cap*budget),backend:gpu && ['high','ultra'].includes(settings.quality) ? 'WebGL 2' : 'Canvas 2D',particlesMs:drawMs,renderMs:frameCost};}
   return {configure,prepare,settings:()=>({...settings}),stats,cost,sanitize,emit,tick,observe,poses,camera,backdrop,afterimages,trace,
-    projectiles,particles,screenEffects,personality,clear,flashes:()=>settings.flashes,
+    projectiles,particles,screenEffects,personality,hitReaction,clear,flashes:()=>settings.flashes,
     quality:()=>budget<.70 ? 'low' : budget<.85 && ['high','ultra'].includes(settings.quality) ? 'medium' : settings.quality,
     renderDensity:()=>Math.min(settings.quality==='low' ? 1 : settings.quality==='medium' ? 1.25 : 2,
       budget<.50 ? .77 : budget<.68 ? .88 : budget<.85 ? 1 : 2),

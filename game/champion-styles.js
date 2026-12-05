@@ -57,11 +57,21 @@ const pedroCombos = {
 };
 
 const pedroDirectional = {
-  grapple:{name:'Agarrão de Curral',move:'punch3',art:'grapple',damage:15,push:185,reach:57,center:95,grab:true},
+  grapple:{name:'Laço do Peão',move:'punch3',art:'grapple',damage:15,push:240,reach:57,center:95,grab:true,start:10,recover:29},
   knee:{name:'Joelhada de Arranque',move:'kick2',art:'knee',damage:11,push:132,reach:74,center:107,upper:true},
   hook:{name:'Gancho de Recuo',move:'punch2',art:'uppercut',damage:10,push:164,reach:69,center:107},
   low:{name:'Soco na Base',move:'punch1',art:'low-punch',damage:6,push:88,reach:71,center:57,low:true},
-  ultimate:{name:'Trovão da Roça',move:'kick3',art:'stomp',damage:43,push:325,reach:135,center:64,low:true,launch:300}
+  charge:{name:'Investida do Peão',command:['forward','forward','kick3'],move:'punch3',art:'shoulder',
+    damage:17,push:151,reach:93,center:100,start:12,recover:32,advance:500,upper:true,follow:true},
+  hornLift:{name:'Chifre de Touro',command:['crouch','forward','punch1'],move:'punch2',art:'uppercut',
+    damage:12,push:92,reach:81,center:113,start:10,recover:20,launch:415,upper:true,follow:true},
+  rodeoKick:{name:'Coice de Boi',command:['punch1','back','kick3'],move:'kick3',art:'power-kick',
+    damage:20,push:335,reach:102,center:91,start:14,recover:30,bounce:true},
+  stomp:{name:'Pisão da Boiada',command:['crouch','crouch','kick3'],move:'kick3',art:'stomp',
+    damage:19,push:180,reach:84,center:24,start:16,recover:32,low:true},
+  thunder:{name:'Trovão da Roça',command:['crouch','back','kick3'],move:'kick3',art:'stomp',
+    damage:43,push:325,reach:135,center:64,low:true,launch:300,cost:100},
+  ultimate:{name:'O Último Berrante',move:'kick3',art:'stomp',damage:57,push:395,reach:135,center:64,low:true,start:20,recover:35}
 };
 
 function paintChampionBurst(ctx, style, progress, size, face, count, slot = 0) {

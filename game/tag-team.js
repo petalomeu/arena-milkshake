@@ -55,7 +55,9 @@ const tagTeam = (() => {
   function start() {
     teams = enabled && usesCombat2() && reserves.every((kind, player) => validReserve(kind, picks[player]))
       ? reserves.map((kind, player) => ({bench:createFighter(kind,player), cooldown:0})) : null;
-    if (teams) teams.forEach(team => {team.bench.guardEnergy = combat2.energy.reserve;});
+    if (teams) teams.forEach(({bench}) => {
+      bench.maxHP=bench.hp=combat2.maxHP;bench.v2=combat2.state();bench.guardEnergy=combat2.energy.reserve;
+    });
   }
 
   function clearRound() { teams = null; }
@@ -72,9 +74,10 @@ const tagTeam = (() => {
     if (!teams?.[player]?.bench.hp || (!forced && !canSwap(player))) return false;
     const team = teams[player], outgoing = fighters[player], opponent = fighters[1-player];
     const incoming = createFighter(team.bench.kind, player);
-    for (const name of ['hp','guardEnergy','printedTier','tech','orsiStood','ascended','joyClock']) incoming[name] = team.bench[name];
+    for (const name of ['hp','maxHP','guardEnergy','printedTier','tech','orsiStood','ascended','joyClock']) incoming[name] = team.bench[name];
     incoming.cool = [...team.bench.cool];
     incoming.v2 = combat2.state();
+    for(const field of ['fury','furyLast','furyActive','breakerUsed'])if(team.bench.v2?.[field]!==undefined)incoming.v2[field]=team.bench.v2[field];
     incoming.v2.crouch = outgoing.v2.crouch;
     incoming.warp = outgoing.warp + 1;
     incoming.netActionId = outgoing.netActionId || 0;
@@ -102,6 +105,7 @@ const tagTeam = (() => {
     teams.forEach(team => {
       team.cooldown = Math.max(0, team.cooldown - dt);
       team.bench.cool = team.bench.cool.map(value => Math.max(0, value - dt));
+      if(team.bench.v2?.furyActive>0)team.bench.v2.furyActive=Math.max(0,team.bench.v2.furyActive-dt*60);
     });
   }
 

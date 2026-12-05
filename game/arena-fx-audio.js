@@ -29,11 +29,12 @@ const arenaFXAudio = (()=>{
     if(at-last<.045)return;
     last=at;
     const {type,intensity,face}=event;
-    const guard=type==='block', miss=type==='whiff', counter=type==='counter';
+    const guard=type==='block' || type==='perfectGuard', miss=type==='whiff', counter=type==='counter';
+    const rodeo=event.kind===0 && (intensity>=3 && !miss && !guard || type==='fury');
     const profile=characterFXProfiles[event.kind];
     const element=event.slot===2 ? profile?.specialB : event.slot===1 ? profile?.specialA : guard ? profile?.guard : profile?.[event.move];
     const [brightness,pitchScale]=timbre[element] ?? [1,1];
-    const duration=guard ? .115 : miss ? .13 : .10+intensity*.035;
+    const duration=guard ? .115 : miss ? .13 : rodeo ? .23 : .10+intensity*.035;
     const gain=audio.createGain(), filter=audio.createBiquadFilter();
     filter.type='bandpass';filter.frequency.value=(guard ? 2550 : miss ? 1400 : counter ? 1900 : 1100)*brightness;
     filter.Q.value=guard ? 2.1 : .65;
@@ -45,8 +46,8 @@ const arenaFXAudio = (()=>{
     if(pan){pan.pan.value=face*.18;gain.connect(pan).connect(output);}else gain.connect(output);
     let body, bodyGain;
     if(!miss){
-      body=audio.createOscillator();body.type=guard || counter ? 'triangle' : 'sine';
-      const pitch=(guard ? 370 : counter ? 180 : 104-intensity*7)*pitchScale*(event.move==='kick' ? .86 : 1);
+      body=audio.createOscillator();body.type=guard || counter || rodeo ? 'triangle' : 'sine';
+      const pitch=(type==='perfectGuard' ? 525 : guard ? 370 : rodeo ? 77 : counter ? 180 : 104-intensity*7)*pitchScale*(event.move==='kick' ? .86 : 1);
       body.frequency.setValueAtTime(pitch,at);
       body.frequency.exponentialRampToValueAtTime(pitch*.57,at+duration);
       bodyGain=audio.createGain();
