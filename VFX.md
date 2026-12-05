@@ -28,6 +28,15 @@ As continuações usam os quadros oficiais dos golpes e efeitos do perfil. Anima
 
 Nesta revisão, os testes cobriram os 16 finalizadores, o recuo nos dois lados, a defesa dedicada, os 256 pares para colisão corporal e o comando de combo confirmado após o impacto. O laboratório mostrou os dois golpes da sequência e respeitou os quatro tetos de partículas. O convidado executou o combo de DêDêw com os dois impactos sincronizados via WebSocket e WebRTC. Os resultados de desempenho anteriores seguem como referência do laboratório.
 
+## Animações, falas e desempenho dentro da partida
+
+- `game/champion-animation.js` combina quadros do próprio campeão com movimento, rotação e escala ancorados nos pés. Os 16 campeões têm cadências e sequências de poses para idle, entrada, provocação, vitória, derrota, cansaço e reação. A ponte do combo usa o relógio do golpe confirmado. A redução de movimento preserva as poses legíveis e retira o deslocamento decorativo.
+- `game/character-fx.js` contém as falas de personalidade e dez encontros que cobrem o elenco. `game/champion-voice-catalog.js`, `game/champion-voices.js` e os 17 bancos `game/arena-voice-*.ogg` contêm e reproduzem 90 falas em português do Brasil. As falas foram sintetizadas com vozes Microsoft Daniel e Maria, com variações de ritmo e tom. Em encontros especiais, uma fala específica do par acompanha as entradas. As falas passam pelo barramento de áudio existente e podem ser desligadas em **Gráficos → Vozes dos campeões**.
+- `game/duel-performance.js` alimenta **Gráficos → Mostrar desempenho do duelo**. O painel mostra a média de FPS, o percentil 95 do intervalo de quadros e o backend gráfico. Desconsidera a contagem regressiva, a pausa local e o primeiro quadro após a retomada de uma aba oculta. O resultado permanece visível ao fim do duelo. Sob carga sustentada, o jogo ajusta também a densidade interna da imagem, preservando as coordenadas e a resolução lógica da luta.
+- `game/arena-fx.js`, `game/game.js`, `game/index.html` e `game/arena-fx.css` integram as sequências e opções. `game/fx-lab.js` e `game/fx-lab.html` permitem ensaiar os gestos e escutar os bancos por campeão.
+
+As sequências usam a arte e os quadros já existentes. Os esquemas para desenhar folhas inteiramente novas e gravar interpretações humanas continuam abaixo como opções de produção.
+
 ## Arquivos da evolução
 
 | Arquivo | Responsabilidade |
@@ -48,9 +57,9 @@ Nesta revisão, os testes cobriram os 16 finalizadores, o recuo nos dois lados, 
 - Baixo, médio, alto e ultra limitam o pool ativo a 72, 180, 360 e 640 partículas. A carga sustentada alta reduz temporariamente esse teto. Os níveis mais altos usam WebGL 2 quando disponível. O calor é desenhado no Ultra com uma cópia pequena do framebuffer e deslocamento de faixas, sem leitura de pixels para o JavaScript. O brilho vem do atlas com iluminação já calculada, em vez de um filtro de tela inteira.
 - Reduzir flashes atenua também o clarão existente da Careca. Reduzir tremores e zoom desativa o movimento da câmera. `prefers-reduced-motion` é respeitado pela retenção de poses, pelo tremor, pelas imagens residuais e pela distorção. As opções ficam salvas no navegador.
 
-### Personalidade e assets necessários
+### Opções para novos sprites e gravações humanas
 
-O sistema já usa os estados reais de idle, movimento, dano e queda. Entrada, provocação, vitória, derrota e cansaço aceitam um estado de sprite e uma fala. Os estados ainda sem sequências exclusivas reutilizam os quadros oficiais de idle ou queda e a linguagem corporal procedural. O Pupinho usa o clipe existente na provocação. As demais falas novas aparecem como texto até que haja gravações correspondentes.
+O Pupinho continua usando o clipe original na provocação. Os bancos sintéticos oferecem voz adicional junto das legendas. As etapas abaixo detalham o que seria necessário para produzir folhas de poses desenhadas e atuações humanas.
 
 | Prioridade | Novos assets para animações exclusivas |
 | --- | --- |

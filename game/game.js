@@ -345,6 +345,7 @@ const stageCards = [...document.querySelectorAll('.stage-card')];
 const visibleHeadGrowth=[0,0];
 let fighters, effects, time, phase, banner, last, embrace, audio, reaction, reactionStarted, waitingForPedro;
 const fx = typeof arenaFX==='undefined' ? null : arenaFX;
+const measureDuel=typeof createDuelPerformance==='function' ? createDuelPerformance(document.querySelector('#duel-performance')) : null;
 const lastTaunt=[-Infinity,-Infinity];
 let pedroAudioBus;
 // Use the arena's actual transition state for both fear and its damage penalty.
@@ -457,6 +458,11 @@ function reset(playing) {
   stopMatheusAudio();
   resetCPU();
   fighters = picks.map(createFighter);
+  if(playing && fx?.voicesEnabled() && audio){
+    championVoices.bind(audio,pedroAudioBus);
+    for(const kind of picks)championVoices.warm(kind);
+    if(characterFXInteractions.has([...picks].sort((a,b)=>a-b).join(':')))championVoices.warm(characterFXProfiles.length);
+  }
   if(usesCombat2())combat2.attach();
   tagTeam.start();
   keys.clear();
@@ -3232,7 +3238,10 @@ function fighter(a,pressed = keys) {
     : a.y < ground ? (a.kind===0 || a.kind===1 || a.kind >= 2 ? 'jump' : 'kick')
     : a.frenzy ? 'run'
     : moving ? (a.buff || a.moveTime > .32 ? 'run' : 'walk') : 'idle';
-  if((state==='idle' || state==='fall') && personality?.sprite && sprites[a.kind][personality.sprite])state=personality.sprite;
+  const visibleGesture=personality && (
+    state==='idle' && ['entry','victory','taunt','fatigue'].includes(personality.type) ||
+    state==='fall' && personality.type==='defeat' || state==='hurt' && personality.type==='reaction');
+  if(visibleGesture && personality.sprite && sprites[a.kind][personality.sprite]?.length)state=personality.sprite;
   if (a.kind===11 && a.charge) {
     const colors=['#ff668e','#ffc160','#fff478','#62ec8a','#7ecbff','#be91ff'];
     colors.forEach((color,i)=>{
@@ -3286,6 +3295,7 @@ function fighter(a,pressed = keys) {
   const frameIndex=hasCast ? Number((embrace?.a===a ? embrace.time : castElapsed) >=
       (a.kind===9 && castSlot===1 ? .24 : a.kind===1 && castSlot===1 ? .25 : .17))
     : modernPose ? (modernPose.index===2 ? tiles.length-1 : modernPose.index)
+    : visibleGesture && personality.sprite ? Math.min(tiles.length-1,personality.index)
     : maykimJump ? (a.y < ground-35 ? 1 : a.vy < 0 ? 0 : 2)
     : maykimRise ? (a.tumble > .10 ? 0 : 1)
     : alfredoCast ? alfredoCastFrame(state,a.action) : animatedAttack && a.action
@@ -3318,11 +3328,19 @@ function fighter(a,pressed = keys) {
     ctx.translate(-a.x,64-a.y);
   }
   const gait=(state==='walk' || state==='run') && !reduceMotion.matches && a.y===ground;
-  const breath=state==='idle' && personality?.breath;
-  const combatPoseTransform=modernPose || a.v2?.dash || a.v2?.escape || gait || breath;
+  const move=a.v2?.attack;
+  const signature=modernPose && move?.signature && move.age<=move.startup && !reduceMotion.matches
+    ? championAnimations.sample(a.kind,'combo',move.age/move.startup) : null;
+  const gesture=signature || ((visibleGesture || state==='idle' && personality?.type==='idle') && !reduceMotion.matches ? personality : null);
+  const combatPoseTransform=modernPose || a.v2?.dash || a.v2?.escape || gait || gesture;
   if(combatPoseTransform){
     ctx.save();
     ctx.translate(a.x,a.y);
+    if(gesture){
+      ctx.translate(a.face*gesture.x,gesture.y);
+      ctx.rotate(a.face*gesture.tilt);
+      ctx.scale(1,gesture.scale);
+    }
     if(modernPose && !stanceFrame && !customBasic && !atlasFrame && !preservedSweep){
       ctx.translate(a.face*modernPose.lean,0);
       ctx.rotate(a.face*modernPose.lean*.005);
@@ -3333,7 +3351,7 @@ function fighter(a,pressed = keys) {
       const step=Math.sin((last || 0)/style.stride*Math.PI/2);
       ctx.translate(0,-Math.abs(step)*(2+style.impact*1.8));
       ctx.rotate(a.face*((state==='run' ? .045 : .012)+step*(style.impact-1)*.045));
-    }else if(breath)ctx.scale(1,1+breath*(personality.type==='fatigue' ? .018 : .007));
+    }
     ctx.translate(-a.x,-a.y);
   }
   if(stanceFrame){
@@ -3620,10 +3638,17 @@ function syncHeartbeatAudio() {
   if (phase!=='fight' || (!active && clip.seenActive)) clip.pause();
 }
 
+let combatCanvasWidth;
+if(typeof ResizeObserver==='function'){
+  const combatCanvasObserver=new ResizeObserver(([entry])=>{combatCanvasWidth=entry.contentRect.width;});
+  combatCanvasObserver.observe(canvas);
+}
 function resizeCombatCanvas(){
   if(!canvas.getBoundingClientRect || !ctx.setTransform)return;
-  const bounds=canvas.getBoundingClientRect();if(!bounds.width)return;
-  const density=Math.max(1,Math.min(2,bounds.width/960*(window.devicePixelRatio || 1)));
+  const displayWidth=combatCanvasWidth ?? canvas.getBoundingClientRect().width;
+  if(!displayWidth)return;
+  const cap=fx?.renderDensity() ?? 2;
+  const density=Math.min(cap,Math.max(1,displayWidth/960*(window.devicePixelRatio || 1)));
   const width=Math.round(960*density),height=Math.round(500*density);
   if(canvas.width!==width || canvas.height!==height){canvas.width=width;canvas.height=height;ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';}
   ctx.setTransform(width/960,0,0,height/500,0,0);
@@ -3635,7 +3660,6 @@ function frame(now) {
     onlineFrames.fps=Math.round(onlineFrames.count*1000/(now-onlineFrames.at));
     onlineFrames.at=now;onlineFrames.count=0;
   }
-  resizeCombatCanvas();
   syncDeafnessAudio();
   syncHeartbeatAudio();
   if (online?.role === 'host') advanceOnlineHost();
@@ -3648,11 +3672,16 @@ function frame(now) {
   const frameElapsed=(now-(last ?? now))/1000;
   const dt=Math.min(.033,frameElapsed);
   last=now;
+  if(measureDuel){
+    const measured=fx.performanceEnabled();
+    measureDuel(measured,phase,frameElapsed,measured ? fx.stats() : null,measured && !online && typeof combat2!=='undefined' && combat2.isPaused());
+  }
   if (phase === 'characters' || phase === 'stages') {
     requestAnimationFrame(frame);
     return;
   }
   const renderAt=performance.now();
+  resizeCombatCanvas();
   const actors=online?.role==='guest' && phase==='fight' ? [advanceRemoteVisual(dt),advanceGuestVisual(dt)] : fighters;
   const bench=online?.role==='guest' ? online.tagStatus ?? tagTeam.status() : tagTeam.status();
   const teamHP=fighters.map((actor,i)=>actor.hp+(bench?.[i].hp ?? 0));
@@ -4388,7 +4417,14 @@ if(fx){
   mountArenaFXControls(document.querySelector('#fx-options'));
   const audioMix=document.querySelector('#combat-audio-mix');
   fx.audio(event=>{if(audio?.state==='running' && audioMix.value!=='classic'){syncDeafnessAudio();arenaFXAudio.play(audio,pedroAudioBus,event);}},
-    name=>{if(Object.hasOwn(clips,name))playClip(name,false);});
+    (kind,type,speak=true)=>{
+      if(kind===5 && type==='taunt')playClip('pupinhoWarp',false);
+      if(speak && audio?.state==='running'){
+        syncDeafnessAudio();
+        championVoices.bind(audio,pedroAudioBus);
+        championVoices.play(kind,type);
+      }
+    },championVoices.clear);
   document.querySelector('#fx-taunt').onclick=()=>{tryCombatTaunt(Number(online?.role==='guest'));canvas.focus({preventScroll:true});};
   document.querySelector('#fx-taunt-p2').onclick=()=>{if(!online && !cpu.active)tryCombatTaunt(1);canvas.focus({preventScroll:true});};
 }

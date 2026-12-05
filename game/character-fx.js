@@ -21,6 +21,13 @@ const championMovementFX = [
   ['shadow','shadow','ribbon','shadow','ribbon','smoke']
 ];
 
+const championFatigueLines = [
+  'Cadê o fôlego?', 'Preciso esfriar.', 'O motor esquentou.', 'Deixa a onda passar.',
+  'Preciso de um minuto.', 'Quase me pegou.', 'A brasa tá baixando.', 'Mais devagar.',
+  'Agora bateu o sono.', 'Só mais um pouco.', 'A impressora travou.', 'Bora, ainda dá!',
+  'Bateria no fim.', 'Tá faltando troco.', 'Preciso de mais café.', 'Respira e volta.'
+];
+
 const characterFXProfiles = [
   ['Pedro Berranteiro','dust','ring','spark','dust','O berrante vai tocar.','Pode vir, que eu finco o pé.','A roça fez barulho.','O berrante descansa.',1.28,0],
   ['Milk Down','heart','crystal','heart','crystal','Hoje tem morango.','Quer dividir o milk-shake?','Gelado até o fim.','O gelo derreteu.',.96,1],
@@ -45,15 +52,19 @@ const characterFXProfiles = [
   return Object.freeze({name,primary,secondary,punch,kick,specialA,specialB,weight,heat:Boolean(heat),stride:style.stride,
     step:championMovementFX[kind][0],dash:championMovementFX[kind][1],jump:championMovementFX[kind][2],
     land:championMovementFX[kind][3],guard:championMovementFX[kind][4],accent:championMovementFX[kind][5],
-    entry,taunt,victory,defeat,
-    voices:Object.freeze(kind===5 ? {taunt:'pupinhoWarp'} : {}),
-    animations:Object.freeze({entry:'idle',idle:'idle',taunt:'idle',victory:'idle',defeat:'fall',fatigue:'idle',reaction:'hurt'})});
+    entry,taunt,victory,defeat,fatigue:championFatigueLines[kind],
+    voices:Object.freeze(kind===5 ? {taunt:'pupinhoWarp'} : {})});
 });
 
 const characterFXInteractions = new Map([
   ['0:14','O berrante contra o café quente.'],
   ['1:14','Morango gelado ou café quente?'],
+  ['2:11','O motor tá ligado. Quero ver acompanhar!'],
+  ['3:12','Quero ver esse tablet pegar uma onda.'],
+  ['4:8','Seu cochilo acabou. Hora do atendimento.'],
   ['5:15','Duelo de família.'],
+  ['6:9','Chefinho, hoje o pedido sai da brasa.'],
+  ['7:10','Sua impressora dá conta dessa fórmula?'],
   ['10:12','A impressora encontrou o tablet.'],
   ['13:14','Café e pimenta na mesma mesa.'],
 ]);

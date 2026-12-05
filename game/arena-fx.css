@@ -1,4 +1,6 @@
 .fx-header-actions{display:flex;align-items:center;gap:8px}
+#duel-performance{color:#c7e9d8;font:600 .77rem system-ui;text-align:center}
+header:has(#duel-performance:not([hidden])){flex-wrap:wrap}
 .fx-settings{position:relative;z-index:4;color:#f2eafa}
 .fx-settings summary{cursor:pointer;padding:.55rem .7rem;border:1px solid #5b4c72;border-radius:7px;background:#242034;font:600 .9rem system-ui}
 .fx-options{display:grid;gap:.65rem;font:500 .9rem system-ui}

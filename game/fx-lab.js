@@ -7,12 +7,15 @@ const stage=new Image();stage.src='stage-milkshake.webp';
 const poses=new Map();
 const select=document.querySelector('#lab-champion'),move=document.querySelector('#lab-move'),outcome=document.querySelector('#lab-outcome');
 const intensity=document.querySelector('#lab-intensity'),phase=document.querySelector('#lab-phase'),stats=document.querySelector('#lab-stats');
-const visualMoves=new Set(['combo','guard','dash','jump','taunt']);
+const gestures=new Set(['entry','taunt','victory','defeat','fatigue']);
+const visualMoves=new Set(['combo','guard','dash','jump',...gestures]);
+const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
 let audio, run, previous, sampleAt, frames=0;
 characterFXProfiles.forEach((profile,kind)=>select.add(new Option(profile.name,String(kind))));
 mountArenaFXControls(document.querySelector('#fx-options'));
 arenaFX.prepare();
-arenaFX.audio(event=>{if(audio)arenaFXAudio.play(audio,audio.destination,event);});
+arenaFX.audio(event=>{if(audio)arenaFXAudio.play(audio,audio.destination,event);},
+  (kind,type,speak)=>{if(speak)championVoices.play(kind,type);},championVoices.clear);
 
 function sprite(kind,action='idle'){
   const id=kind+'-'+action;
@@ -24,12 +27,14 @@ function sprite(kind,action='idle'){
   return poses.get(id);
 }
 
-function actorArt(a,action){
+function actorArt(a,action,gesture){
   const wanted=sprite(a.kind,action), image=wanted.complete && wanted.naturalWidth ? wanted : sprite(a.kind);
   if(!image.complete || !image.naturalWidth)return;
   const ratio=image.naturalWidth/image.naturalHeight,h=185,w=Math.min(180,ratio*h);
   ctx.save();ctx.globalAlpha=.56;ctx.fillStyle='#110916';ctx.beginPath();ctx.ellipse(a.x,397,45,9,0,0,Math.PI*2);ctx.fill();ctx.restore();
-  ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);ctx.drawImage(image,-w/2,-h,w,h);ctx.restore();
+  ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);
+  if(gesture){ctx.translate(gesture.x,gesture.y);ctx.rotate(gesture.tilt);ctx.scale(1,gesture.scale);}
+  ctx.drawImage(image,-w/2,-h,w,h);ctx.restore();
 }
 
 function updateLab(now){
@@ -57,7 +62,7 @@ function updateLab(now){
     arenaFX.emit({...event,type:'cast',x:actor.x+24,y:actor.y-90});run.casting=true;
   }
   if(!run.impact && time>=run.contact){
-    const type=visualMoves.has(run.move) ? ({jump:'land',dash:'dash',taunt:'taunt',guard:'guard',combo:'hit'})[run.move] : run.outcome;
+    const type=visualMoves.has(run.move) ? (run.move==='combo' ? 'hit' : run.move) : run.outcome;
     const location=(visualMoves.has(run.move) && run.move!=='combo' || type==='whiff') ? actor : opponent;
     if(run.move!=='jump')arenaFX.emit({...event,type,move:run.move==='combo' ? 'kick' : event.move,
       x:location.x,y:location.y-87,target:location===opponent ? 1 : null});
@@ -85,11 +90,15 @@ function frame(now){
   arenaFX.afterimages(ctx);
   const displayed=arenaFX.poses(actors);
   const age=run ? (now-run.start)/1000 : 0;
-  const action=run && age<.68 ? run.move==='dash' ? 'run-0' : run.move==='taunt' || run.move==='jump' ? 'idle' : run.slot ? `cast-${run.slot}a` : run.move : 'idle';
+  const action=run && age<.68 ? run.move==='dash' ? 'run-0' : gestures.has(run.move) || run.move==='jump' ? 'idle' : run.slot ? `cast-${run.slot}a` : run.move : 'idle';
   const comboPose=run?.move==='combo' && age<.69
     ? age<run.contact+.08 || championCombatStyles[displayed[0].kind].finisher.startsWith('kick') ? 'kick' : 'punch'
     : null;
-  actorArt(displayed[0],comboPose || action);
+  const gesture=run?.impact && gestures.has(run.move) ? arenaFX.personality(displayed[0]) : null;
+  const bridge=run?.move==='combo' && comboPose && age>=run.contact+.08 && age<run.contact+.20;
+  const transition=bridge ? championAnimations.sample(displayed[0].kind,'combo',(age-run.contact-.08)/.12,
+    reduced.matches) : null;
+  actorArt(displayed[0],gesture?.sprite || comboPose || action,gesture || transition);
   const hit=run?.impact && age<.71 && (run.move==='combo' || !visualMoves.has(run.move) && ['hit','counter','finish'].includes(run.outcome));
   actorArt(displayed[1],hit ? 'hurt' : 'idle');
   if(run && (['punch','kick'].includes(run.move) || comboPose)){
@@ -125,6 +134,7 @@ document.querySelector('#lab-controls').addEventListener('submit',event=>{
   actors[0].vy=0;
   actors[1].x=!visualMoves.has(move.value) && outcome.value==='whiff' ? 650 : 461;
   arenaFX.clear();
+  if(audio && arenaFX.voicesEnabled()){championVoices.bind(audio,audio.destination);championVoices.warm(actors[0].kind);}
   run={start:performance.now(),move:move.value,outcome:outcome.value,intensity:Number(intensity.value),
     slot:move.value==='special2' ? 2 : move.value==='special1' ? 1 : 0,contact:move.value==='jump' ? .57 : .32};
 });

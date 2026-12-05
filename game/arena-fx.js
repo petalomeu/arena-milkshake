@@ -16,21 +16,22 @@ const arenaFX = (()=>{
   const phases=['countdown','fight','end'];
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const columns=16, tile=48, rows=Math.ceil(kinds.length*32/columns);
-  const settings={quality:'high',flashes:!reduced.matches,shake:!reduced.matches};
+  const settings={quality:'high',flashes:!reduced.matches,shake:!reduced.matches,voices:true,performance:false};
   try{
     const saved=JSON.parse(localStorage.getItem('arena-combat-fx') || '{}') || {};
     if(Object.hasOwn(presets,saved.quality))settings.quality=saved.quality;
-    for(const key of ['flashes','shake'])if(typeof saved[key]==='boolean')settings[key]=saved[key];
+    for(const key of ['flashes','shake','voices','performance'])if(typeof saved[key]==='boolean')settings[key]=saved[key];
   }catch{}
   let atlas,gpu,heatBuffer,preparing=false,active=0,waveIndex=0,ghostIndex=0,clock=0,screen=null,cinema=null;
-  let hitstopUntil=0,slowUntil=0,previousPhase,held=null,previousDraw=null,impactAudio,voiceAudio,seed=35,drawMs=0,peak=0,frameCost=0,headroom=0,overload=0,budget=1;
+  let hitstopUntil=0,slowUntil=0,previousPhase,held=null,previousDraw=null,impactAudio,voiceAudio,stopVoiceAudio,seed=35,drawMs=0,peak=0,frameCost=0,headroom=0,overload=0,budget=1;
   let zoom=1,offsetX=0,offsetY=0;
   const limit=(value,min,max)=>Math.max(min,Math.min(max,value));
   function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;}
   function cell(kind,palette,shape){return (kind*2+palette)*kinds.length+Math.max(0,kinds.indexOf(shape));}
   function configure(next){
     if(Object.hasOwn(presets,next.quality)){settings.quality=next.quality;budget=1;overload=headroom=0;}
-    for(const key of ['flashes','shake'])if(typeof next[key]==='boolean')settings[key]=next[key];
+    for(const key of ['flashes','shake','voices','performance'])if(typeof next[key]==='boolean')settings[key]=next[key];
+    if(!settings.voices)stopVoiceAudio?.();
     active=Math.min(active,presets[settings.quality].cap);
     try{localStorage.setItem('arena-combat-fx',JSON.stringify(settings));}catch{}
   }
@@ -126,11 +127,11 @@ const arenaFX = (()=>{
     const p=characterFXProfiles[e.kind],s=presets[settings.quality];
     const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='finish';
     if(personalities.has(e.type)){
-      const line=e.type==='fatigue' ? 'Cansado' : p[e.type];
-      captions[e.player]={x:e.x,y:e.type==='entry' ? 320 : 170,color:p.secondary,line,until:clock+1.8,type:e.type,kind:e.kind};
-      if(p.voices[e.type])voiceAudio?.(p.voices[e.type]);
-      if(e.type==='taunt' || e.type==='victory')ring(e);
-      if(e.type==='taunt')burst(e,p.punch,8,.7);
+      captions[e.player]={x:e.x,y:e.type==='entry' ? 320 : 170,color:p.secondary,line:p[e.type],
+        started:clock,until:clock+1.85,type:e.type,kind:e.kind};
+      if(!raw.silent)voiceAudio?.(e.kind,e.type,settings.voices);
+      if(['entry','taunt','victory'].includes(e.type))ring(e,e.type==='entry');
+      if(e.type==='taunt' || e.type==='victory')burst(e,p.accent,Math.min(s.burst,14),.7);
       return true;
     }
     if(e.type==='windup' || e.type==='swing' || e.type==='settle'){
@@ -198,14 +199,20 @@ const arenaFX = (()=>{
   function observe(actors,phase,ground,options={}){
     if(!phases.includes(phase))return;
     if(phase==='countdown' && previousPhase!=='countdown'){
-      for(const a of actors)emit(actorEvent('entry',a));
       const pair=actors.map(a=>a.kind).sort((a,b)=>a-b).join(':');
       const line=characterFXInteractions.get(pair);
-      if(line)captions[0]={x:480,y:365,color:'#ffe8ad',line,until:clock+2.5};
+      for(const a of actors)emit({...actorEvent('entry',a),silent:Boolean(line)});
+      if(line && captions[0]){
+        Object.assign(captions[0],{x:480,y:365,line,until:clock+2.5});
+        if(settings.voices)voiceAudio?.(characterFXProfiles.length,pair);
+      }
     }
     if(phase==='end' && previousPhase==='fight'){
-      for(const a of actors){
-        if(options.winner!==null && options.winner!==undefined)emit(actorEvent(a.i===options.winner ? 'victory' : 'defeat',a));
+      stopVoiceAudio?.();
+      if(options.winner!==null && options.winner!==undefined){
+        const winner=actors.find(a=>a.i===options.winner),loser=actors.find(a=>a.i!==options.winner);
+        if(winner)emit(actorEvent('victory',winner));
+        if(loser)emit(actorEvent('defeat',loser));
       }
     }
     previousPhase=phase;
@@ -411,6 +418,7 @@ const arenaFX = (()=>{
     }
   }
   function clear(){
+    stopVoiceAudio?.();
     active=waveIndex=ghostIndex=peak=0;screen=cinema=held=previousDraw=null;
     hitstopUntil=slowUntil=0;previousPhase=undefined;
     captions.fill(null);reactions.fill(null);waves.forEach(w=>w.life=0);ghosts.forEach(g=>g.life=0);
@@ -421,13 +429,21 @@ const arenaFX = (()=>{
     const cue=captions[a.i];
     const profile=characterFXProfiles[a.kind];
     if(!profile)return null;
-    const type=cue?.kind===a.kind && clock<cue.until ? cue.type : a.hp>0 && a.hp<23 ? 'fatigue' : 'idle';
-    return {type,sprite:profile.animations[type],breath:reduced.matches ? 0 : Math.sin(clock*(type==='fatigue' ? 6 : 3)+a.i)};
+    const reacting=reactions[a.i] && clock-reactions[a.i].at<.22 && a.hp>0;
+    const matching=cue?.kind===a.kind;
+    const type=reacting ? 'reaction' : matching && (clock<cue.until || previousPhase==='end' && ['victory','defeat'].includes(cue.type))
+      ? cue.type : a.hp>0 && a.hp<23 ? 'fatigue' : 'idle';
+    const seconds=reacting ? clock-reactions[a.i].at : type==='fatigue' && (!matching || clock>=cue.until)
+      ? (clock+a.i*.19)%1.10 : type==='idle' ? clock+a.i*.23 : matching ? clock-cue.started : 0;
+    return {type,...championAnimations.sample(a.kind,type,seconds,reduced.matches)};
   }
   function stats(){return {active,peak,cap:Math.floor(presets[settings.quality].cap*budget),backend:gpu && ['high','ultra'].includes(settings.quality) ? 'WebGL 2' : 'Canvas 2D',particlesMs:drawMs,renderMs:frameCost};}
   return {configure,prepare,settings:()=>({...settings}),stats,cost,sanitize,emit,tick,observe,poses,camera,backdrop,afterimages,trace,
     projectiles,particles,screenEffects,personality,clear,flashes:()=>settings.flashes,
-    audio:(impacts,voices)=>{impactAudio=impacts;voiceAudio=voices;}};
+    renderDensity:()=>Math.min(settings.quality==='low' ? 1 : settings.quality==='medium' ? 1.25 : 2,
+      budget<.56 ? .85 : budget<.72 ? 1 : 2),
+    performanceEnabled:()=>settings.performance,voicesEnabled:()=>settings.voices,
+    audio:(impacts,voices,stopVoices)=>{impactAudio=impacts;voiceAudio=voices;stopVoiceAudio=stopVoices;}};
 })();
 
 function mountArenaFXControls(form){
@@ -439,5 +455,9 @@ function mountArenaFXControls(form){
   quality.value=current.quality;
   flashes.checked=!current.flashes;
   shake.checked=!current.shake;
-  form.addEventListener('change',()=>arenaFX.configure({quality:quality.value,flashes:!flashes.checked,shake:!shake.checked}));
+  const voices=form.querySelector('[name="voices"]'),performance=form.querySelector('[name="performance"]');
+  if(voices)voices.checked=current.voices;
+  if(performance)performance.checked=current.performance;
+  form.addEventListener('change',()=>arenaFX.configure({quality:quality.value,flashes:!flashes.checked,shake:!shake.checked,
+    voices:voices?.checked,performance:performance?.checked}));
 }

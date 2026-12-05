@@ -35,7 +35,7 @@ canvas{display:block;background:#080a10;border-radius:8px;width:min(100%,calc((1
 <link rel="stylesheet" href="selection.css">
 <link rel="stylesheet" href="arena-fx.css">
 <main>
-<header><h1>Arena Milkshake</h1><span id="network-status" role="status" aria-live="polite"></span>
+<header><h1>Arena Milkshake</h1><span id="network-status" role="status" aria-live="polite"></span><output id="duel-performance" aria-label="Desempenho da partida" aria-live="off" hidden></output>
 <div class="fx-header-actions">
 <details class="fx-settings xbox-settings"><summary>Controle</summary><div class="fx-options">
   <label><input id="xbox-enabled" type="checkbox" checked> Usar controle</label>
@@ -54,6 +54,8 @@ canvas{display:block;background:#080a10;border-radius:8px;width:min(100%,calc((1
   <label>Qualidade <select name="quality"><option value="low">Baixo</option><option value="medium">Médio</option><option value="high">Alto</option><option value="ultra">Ultra</option></select></label>
   <label><input type="checkbox" name="flashes"> Reduzir flashes</label>
   <label><input type="checkbox" name="shake"> Reduzir tremores e zoom</label>
+  <label><input type="checkbox" name="voices"> Vozes dos campeões</label>
+  <label><input type="checkbox" name="performance"> Mostrar desempenho do duelo</label>
   <a href="fx-lab.html">Laboratório de efeitos</a>
 </div></details>
 <button id="fullscreen" type="button" class="secondary" aria-label="Ativar tela cheia">Tela cheia ⛶</button>
@@ -129,6 +131,10 @@ canvas{display:block;background:#080a10;border-radius:8px;width:min(100%,calc((1
 <script src="champion-styles.js"></script>
 <script src="tag-team.js"></script>
 <script src="character-fx.js"></script>
+<script src="champion-animation.js"></script>
+<script src="champion-voice-catalog.js"></script>
+<script src="champion-voices.js"></script>
+<script src="duel-performance.js"></script>
 <script src="arena-fx-gpu.js"></script>
 <script src="arena-fx.js"></script>
 <script src="arena-fx-audio.js"></script>
