@@ -171,11 +171,9 @@ body[data-screen=characters] .shell-background{background:radial-gradient(ellips
 canvas{min-height:0;object-fit:contain;outline:none}
 canvas:focus-visible{outline:none}
 .controls{width:min(100%,1530px);justify-self:center;align-self:center;font-size:clamp(9px,1.44dvh,16px);line-height:1.13;color:#dacfe7}
-#combat-classic-controls{display:grid;grid-template-columns:1fr 1fr;gap:.6em}
 .controls :is(section,#combat-v2-controls){min-width:0;padding:.2em .5em;background:#100d1c;border-inline-start:2px solid #775a90}
 .controls p{margin:.18em 0;color:#dbd2e7}
 .controls .p1{color:var(--gold)}.controls .p2{color:var(--blue)}
-body.vs-machine #combat-classic-controls section:nth-child(2) p:not(.cpu-help){display:none}
 kbd{color:#f3e5ff;font:.95em Barlow,sans-serif;font-weight:800}
 #guard-tip{color:#aa9fbd;font-size:clamp(8px,1.25dvh,14px);text-align:center}
 #fight-actions{justify-content:center}

@@ -21,13 +21,13 @@ Pedro joga perto, alternando investidas que iniciam pressão, chutes que empurra
 | Fúria do Rodeio | Com Fúria cheia, segure a defesa e pressione F → Q | Aura e poeira durante 8 segundos. Dano ×1,10 e velocidade da investida ×1,12. |
 | O Último Berrante | Com 100 de energia, segure a defesa e pressione F + G | A cena de 3,8 segundos começa ao aceitar o comando. Fora de um choque de supremos, o dano depende do alcance e pode ser defendido com guarda agachada. |
 
-Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repetir uma direção. No Coice de Boi, o soco inicial precisa conectar. Os três combos antigos também exigem confirmar a abertura. No controle, use as ações equivalentes. No PlayStation, o supremo continua usando um botão traseiro com Quadrado e Triângulo. O ajuste de hitstop no menu atua na apresentação do Clássico. O Combate 2.0 usa a pausa da simulação compartilhada.
+Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repetir uma direção. No Coice de Boi, o soco inicial precisa conectar. Os três combos antigos também exigem confirmar a abertura. No controle, use as ações equivalentes. No PlayStation, o supremo continua usando um botão traseiro com Quadrado e Triângulo. O hitstop usa a pausa da simulação compartilhada.
 
 ## Etapas implementadas
 
 | Etapa | Integração |
 | --- | --- |
-| Vida e dano | Combate 2.0 com duas camadas de 100 por campeão. A cor da segunda camada aparece sob a primeira, com dano residual. Em duplas, a reserva conserva a própria vida e o KO só ocorre após as duas camadas. O Clássico conserva as regras de 100 de vida. |
+| Vida e dano | Combate 2.0 com duas camadas de 100 por campeão. A cor da segunda camada aparece sob a primeira, com dano residual. Em duplas, a reserva conserva a própria vida e o KO só ocorre após as duas camadas. |
 | Auditoria de contato | As janelas ativas mantêm `attack.used` por golpe. Investidas, projéteis e outros especiais mantêm as travas existentes por efeito. Dano periódico e sequências com múltiplos impactos mantêm seus intervalos explícitos. O convidado consome o estado do anfitrião. O teste percorreu a janela ativa inteira e contou um único dano. |
 | Impactos | Hitstop fixo de 2, 4, 5 e 6 ticks para as intensidades 1 a 4. O relógio e a simulação congelam juntos. Defesa reduz a pausa em um tick. Inputs recebidos na pausa são aplicados na retomada. Faíscas, reação direcional, recuo e áudio mantêm autoria cosmética. A colisão dos básicos fornece o ponto de interseção para o efeito. |
 | Pedro | Três combos preservados, comandos distintos para a ombrada, o gancho, o coice e o pisão, Laço com defesa ativa, Fúria e especial cinematográfico. A Fúria ganha 8 por acerto, mais bônus por sequência e contra-ataque, e perde 8 por segundo após 3 segundos sem contato. |
@@ -71,5 +71,5 @@ Os outros campeões mantêm as passivas, os especiais, os sprites e as assinatur
 - A **Investida Sertaneja** registrou **2,068 + 5,460 + 7,465** de dano e mostrou **3 hits e 7,5%** da vida total. O **Último Berrante** aplicou **31,35 pontos** em um único impacto na configuração padrão do teste.
 - Chrome e Edge passaram em **WebRTC** e **WebSocket**, com os mesmos três acertos, a troca da reserva, o menu online com a luta em andamento, a cena de 228 frames e o dano do supremo sincronizado.
 - Duelos roteirizados com movimento e guarda em alcances distintos mediram **31,27 s** no perfil agressivo, **60,97 s** no equilibrado e **93,45 s reais** no defensivo (90 no cronômetro e o restante em hitstop). Esses resultados dependem de frequência, posicionamento e golpes escolhidos.
-- O treino conservou o relógio, impediu o KO com vida infinita, restaurou a energia e aplicou a defesa do adversário selecionado. O Clássico iniciou com 100 de vida por campeão.
+- O treino conservou o relógio, impediu o KO com vida infinita, restaurou a energia e aplicou a defesa do adversário selecionado.
 - A HUD passou em 1280 × 720, 1366 × 768, 1920 × 1080 e 2560 × 1440, além de duas janelas fora de 16:9. A amostra curta em Canvas 2D no Chrome headless, a 1366 × 768, mediu **53 FPS no Baixo** e **46 FPS no Alto**, com P95 de 33 ms nos dois presets. O resultado em máquinas com aceleração gráfica e em duelos prolongados permanece em aberto.

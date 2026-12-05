@@ -14,7 +14,7 @@ Os perfis em `game/champion-styles.js` controlam a distância preferida, a paci�
 
 As sequências em `game/champion-animation.js` combinam poses próprias do elenco e as falas individuais da vitória. Pedro usa o berrante, Milk Down usa o quadro com o copo e DêDêw tem um quadro novo tomando café. Os quadros de dor disponíveis são escolhidos por intensidade e fase do impacto. A cadência da passada aproveita a distância percorrida. As luzes de antecipação são desenhadas na preparação do golpe pelo sistema existente de VFX.
 
-As caixas de contato entre corpos têm folga por campeão em `game/combat-v2.js` e são usadas também no Clássico. A previsão online usa o mesmo cálculo para a separação. Saltos que passam por cima e os atravessamentos intencionais dos especiais conservam suas exceções.
+As caixas de contato entre corpos têm folga por campeão em `game/combat-v2.js`. A previsão online usa o mesmo cálculo para a separação. Saltos que passam por cima e os atravessamentos intencionais dos especiais conservam suas exceções.
 
 ### Sprite de café do DêDêw
 

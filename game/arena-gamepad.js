@@ -19,8 +19,7 @@ const arenaGamepad = (()=>{
   const report=text=>{if(status.textContent!==text)status.textContent=text;};
 
   function dispatch(state,action,down){
-    if(state.modern)combat2.padInput(state.player,action,down);
-    else classicPadInput(state.player,action,down);
+    combat2.padInput(state.player,action,down);
   }
 
   function release(state){
@@ -139,7 +138,6 @@ const arenaGamepad = (()=>{
     try{pads=navigator.getGamepads?.();}catch{report('O navegador bloqueou o controle. Abra a Arena em uma aba do Chrome ou Edge.');return;}
     if(!pads){report('Controle indisponível neste navegador.');return;}
     const connected=Array.from(pads).filter(pad=>pad?.connected);
-    const modern=usesCombat2();
     const mode=online ? online.role : cpu.active ? 'cpu' : 'local';
     const players=online ? [Number(online.role==='guest')] : cpu.active ? [0] : [0,1];
     const standard=connected.filter(pad=>pad.mapping==='standard');
@@ -162,7 +160,6 @@ const arenaGamepad = (()=>{
       if(!state)continue;
       const profile=profileFor(pad);
       if(state.profile!==profile){release(state);state.profile=profile;}
-      state.modern=modern;
       const buttons=Array.from(pad.buttons,button=>button.pressed || button.value>=.55);
       const before=state.buttons;
       const pressed=index=>buttons[index] && !before[index];

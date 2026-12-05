@@ -5,7 +5,7 @@ ctx.imageSmoothingEnabled = true;
 ctx.imageSmoothingQuality = 'high';
 const start = document.querySelector('#start');
 const keys = new Set();
-const usesCombat2=()=>typeof combat2!=='undefined' && combat2.active();
+const usesCombat2=()=>typeof combat2!=='undefined';
 const arenaProfiles = [
   {name:'Milkshake Down',id:'milkshake'},
   {name:'Arena dos Campeões',id:'ure'},
@@ -448,18 +448,12 @@ function createFighter(kind,i) {
 }
 
 function refreshFightControls() {
-  fighters.forEach((fighter,i) => {
-    document.querySelector('#player-'+i+'-name').textContent = fighter.name+(cpu.active && !online && i===1 ? ' · CPU' : '');
-    document.querySelector('#player-'+i+'-special-0').textContent = specials[fighter.kind][0];
-    document.querySelector('#player-'+i+'-special-1').textContent = specials[fighter.kind][1];
-  });
   if(usesCombat2())combat2.renderControls();
 }
 
 function reset(playing) {
   fx?.clear();
   lastTaunt.fill(-Infinity);
-  classicInput.clear();
   for(const clip of Object.values(clips)) clip.muted=false;
   if(pedroAudioBus)pedroAudioBus.gain.value=1;
   stopMatheusAudio();
@@ -937,7 +931,6 @@ function attack(a,b,slot,legacyBasic=false) {
   }
 }
 
-const bindings = new Set(roster.flatMap(p => p.keys));
 
 function createInputMixer(dispatch){
   const active=new Map();
@@ -963,21 +956,6 @@ function createInputMixer(dispatch){
   return {set,release,clear:()=>active.clear()};
 }
 
-const classicInput=createInputMixer((player,code,down)=>{
-  if(phase!=='fight')return;
-  if(online){onlineKey({code,preventDefault(){}},down);return;}
-  if(!down){keys.delete(code);return;}
-  keys.add(code);
-  const slot=roster[player].keys.indexOf(code)-4;
-  if(slot>=0)attack(fighters[player],fighters[1-player],slot);
-});
-
-function classicPadInput(player,action,down){
-  if(phase!=='fight' || down && combat2.isPaused())return;
-  const index={left:0,right:1,jump:2,crouch:3,guard:3,punch1:4,punch2:4,punch3:4,
-    special1:5,special2:6,kick1:7,kick2:7,kick3:7}[action];
-  if(index!==undefined)classicInput.set(player,roster[player].keys[index],down,'pad:'+action);
-}
 let selectionPlayer=0;
 function selectionOwner(){
   return online ? Number(online.role==='guest') : locked[selectionPlayer] && !locked[1-selectionPlayer] ? 1-selectionPlayer : selectionPlayer;
@@ -1042,20 +1020,13 @@ function navigateSelection(e){
 document.addEventListener('keydown',e => {
   if(typeof arenaUI!=='undefined' && arenaUI.frontActive())return;
   if(e.code==='Escape' && !e.repeat && ['fight','end'].includes(phase)){e.preventDefault();combat2.setPaused(!combat2.isPaused());return;}
-  if(usesCombat2() && phase==='fight'){combat2.keyboard(e,true);return;}
+  if(phase==='fight'){combat2.keyboard(e,true);return;}
   if(e.target?.matches?.('input,select,textarea,[contenteditable]'))return;
   if(phase==='characters' || phase==='stages'){
     navigateSelection(e);
     if(e.defaultPrevented)return;
   }
-  if(phase==='fight' && bindings.has(e.code)){
-    e.preventDefault();
-    if(e.repeat || (typeof combat2!=='undefined' && combat2.isPaused()))return;
-    const player=online ? Number(online.role==='guest') : roster.findIndex(fighter=>fighter.keys.includes(e.code));
-    if((!cpu.active || player===0) && roster[player]?.keys.includes(e.code))classicInput.set(player,e.code,true,'key');
-    return;
-  }
-  if (online) return onlineKey(e,true);
+  if (online) return onlineSelectionKey(e);
   if (phase === 'characters' || phase === 'stages') {
     if (e.repeat || e.altKey || e.ctrlKey || e.metaKey) return;
     const commands = [['KeyA','KeyD','KeyF'],['ArrowLeft','ArrowRight','KeyJ']];
@@ -1077,21 +1048,10 @@ document.addEventListener('keydown',e => {
   }
 });
 document.addEventListener('keyup',e => {
-  if(usesCombat2() && phase==='fight'){combat2.keyboard(e,false);return;}
-  if(phase==='fight' && bindings.has(e.code)){
-    const player=online ? Number(online.role==='guest') : roster.findIndex(fighter=>fighter.keys.includes(e.code));
-    if(roster[player]?.keys.includes(e.code))classicInput.set(player,e.code,false,'key');
-    return;
-  }
-  if (online) return onlineKey(e,false);
-  if(cpu.active && phase==='fight' && roster[1].keys.includes(e.code)){e.preventDefault();return;}
-  keys.delete(e.code);
+  if(phase==='fight')combat2.keyboard(e,false);
 });
 window.addEventListener('blur',() => {
-  if(usesCombat2() && phase==='fight'){combat2.release();return;}
-  classicInput.release();
-  if (online) roster[online.role === 'host' ? 0 : 1].keys.forEach(code=>onlineKey({code,preventDefault(){}},false));
-  else keys.clear();
+  if(phase==='fight')combat2.release();
 });
 function chooseFighter(player,kind) {
   if (locked[player] || !characters[kind] || (online && player !== Number(online.role === 'guest'))) return;
@@ -1145,7 +1105,7 @@ function confirmFighter(player) {
   }
   locked[player] = !locked[player];
   if(typeof arenaUI!=='undefined')arenaUI.cue(true);
-  if (online) sendOnline({type:'ready',ready:locked[player],rules2:typeof combat2!=='undefined',tag:tagTeam.enabled,
+  if (online) sendOnline({type:'ready',ready:locked[player],rules2:true,tag:tagTeam.enabled,
     kind:picks[player],reserve:tagTeam.reserves[player]});
   paintConfirmation(player);
   if(!online && locked[player] && !locked[1-player]){
@@ -1283,7 +1243,6 @@ function showCharacters() {
 }
 function setMatchFormat(enabled, broadcast=true) {
   tagTeam.setEnabled(enabled);
-  if(enabled)document.querySelector('#combat-rules').value='v2';
   showCharacters();
   if(broadcast && online?.role==='host')sendOnline({type:'format',tag:enabled});
 }
@@ -1297,12 +1256,8 @@ document.querySelector('#rematch').onclick=()=>start.click();
 start.onclick = () => {
   if (online?.role === 'guest' || (online && !online.conn?.open)) return;
   if(tagTeam.enabled && !tagTeam.reserves.every((kind,player)=>tagTeam.validReserve(kind,picks[player])))return;
-  if(typeof combat2!=='undefined'){
-    const wants=tagTeam.enabled || combat2.selected();
-    if(online)online.rules2=wants && online.remoteRules2===true;
-    combat2.start(wants);
-  }
-  if (online){online.round=(online.round || 0)+1;sendOnline({type:'start',picks,stageIndex,rules2:online.rules2===true,round:online.round,
+  combat2.start();
+  if (online){online.round=(online.round || 0)+1;sendOnline({type:'start',picks,stageIndex,rules2:true,round:online.round,
     reserves:tagTeam.enabled ? tagTeam.reserves : null});}
   startFight();
 };
@@ -1322,8 +1277,7 @@ function startFight() {
   reset(true);
   if(typeof combat2!=='undefined')combat2.renderControls();
   if(tagTeam.enabled)document.querySelector('#guard-tip').textContent='Troque no chão, fora de golpes e atordoamentos. A reserva mantém vida e energia. A troca recarrega em 5 s. Use a defesa dedicada. Chute forte → frente → soco fraco ativa o combo.';
-  else if(usesCombat2())document.querySelector('#guard-tip').textContent='A defesa só gasta energia ao bloquear um golpe · Acerto +8 / bloqueado +4 · Use a defesa dedicada. Agache + defenda contra baixos. Defesa + pulo escapa do canto. Chute forte → frente → soco fraco ativa o combo após o acerto.';
-  else document.querySelector('#guard-tip').textContent='Segure a defesa e use as teclas de movimento para andar protegido. Segurar e bloquear golpes consome energia. Solte para recuperar.';
+  else document.querySelector('#guard-tip').textContent='A defesa só gasta energia ao bloquear um golpe · Acerto +8 / bloqueado +4 · Use a defesa dedicada. Agache + defenda contra baixos. Defesa + pulo escapa do canto. Chute forte → frente → soco fraco ativa o combo após o acerto.';
   if (online) {
     online.simulatedAt = performance.now();
     online.fxSequence=0;
@@ -1367,9 +1321,6 @@ function updateModeUI(){
   document.querySelector('#cpu-mode').setAttribute('aria-pressed',String(cpu.active && !online));
   document.querySelector('#local-mode').setAttribute('aria-pressed',String(!cpu.active && !online));
   document.querySelector('#cpu-difficulty').disabled=!cpu.active || Boolean(online);
-  const rules=document.querySelector('#combat-rules');
-  rules.disabled=tagTeam.enabled || online?.role==='guest';
-  rules.title=tagTeam.enabled ? 'A troca de campeões usa o Combate 2.0' : rules.disabled ? 'O anfitrião escolhe as regras' : '';
   const format=document.querySelector('#match-format');
   format.value=tagTeam.enabled ? 'tag' : 'solo';
   format.disabled=online?.role==='guest';
@@ -1378,7 +1329,6 @@ function updateModeUI(){
   document.querySelector('.mode-chip').textContent=tagTeam.enabled ? mode+' · Duplas' : mode;
   playerPanels[1].querySelector('h3').textContent=cpu.active && !online ? 'Máquina · CPU' : 'Player 2';
   document.querySelector('.selection-heading p').textContent=tagTeam.enabled ? 'Escolha um titular e uma reserva diferentes para cada lado.' : cpu.active && !online ? 'Escolha seu campeão e o adversário da máquina. Confirme os dois para escolher a arena.' : 'Selecione um personagem, confira os golpes especiais e confirme para avançar.';
-  document.querySelector('.cpu-help').hidden=!(cpu.active && !online);
 }
 function cpuSpecialRange(a,b,gap){
   // Each pair describes when the two specials are useful for this champion.
@@ -1502,11 +1452,10 @@ function update(dt) {
     return;
   }
   if (phase !== 'fight') return;
-  const version2=usesCombat2();
   updateKnockdowns(dt);
   tagTeam.tick(dt);
   const previousPositions=fighters.map(a=>a.x);
-  if(version2)combat2.timers();
+  combat2.timers();
   updatePedro(dt);
   updateDownStatuses(dt);
   if(fightCue>0){fightCue=Math.max(0,fightCue-dt);if(!fightCue)banner='';}
@@ -1616,8 +1565,7 @@ function update(dt) {
     }
     applyMomentum(a,dt);
   }
-  if(version2)combat2.resolve(previousPositions,passThrough);
-  else if(!passThrough && typeof combat2!=='undefined')combat2.separate(fighters[0],fighters[1],previousPositions);
+  combat2.resolve(previousPositions,passThrough);
   updateEffects(dt);
   advanceSpecialCooldowns(dt);
   tagTeam.replaceKnockedOut();
@@ -3788,14 +3736,9 @@ function hudStatus(actor,i){
 function advanceOnlineHost() {
   if (online?.role !== 'host' || (phase !== 'fight' && phase !== 'countdown')) return;
   const now=performance.now();
-  let elapsed=Math.min(.3,Math.max(0,(now-(online.simulatedAt ?? now))/1000));
+  const elapsed=Math.min(.3,Math.max(0,(now-(online.simulatedAt ?? now))/1000));
   online.simulatedAt=now;
-  if(usesCombat2()){combat2.advance(elapsed,update);return;}
-  while(elapsed>0 && (phase==='fight' || phase==='countdown')) {
-    const step=Math.min(.025,elapsed);
-    update(step);
-    elapsed-=step;
-  }
+  combat2.advance(elapsed,update);
 }
 
 const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -3849,10 +3792,9 @@ function frame(now) {
   syncDeafnessAudio();
   syncHeartbeatAudio();
   if (online?.role === 'host') advanceOnlineHost();
-  else if (!online){
-    const elapsed=Math.min(usesCombat2() ? .12 : .033,(now-(last ?? now))/1000);
-    if(usesCombat2())combat2.advance(elapsed,update);
-    else if(typeof combat2==='undefined' || !combat2.isPaused()) update(elapsed);
+  else if (!online && usesCombat2()){
+    const elapsed=Math.min(.12,(now-(last ?? now))/1000);
+    combat2.advance(elapsed,update);
   }
   if(typeof recordedCombatAudio!=='undefined')recordedCombatAudio.ambient();
   const frameElapsed=(now-(last ?? now))/1000;
@@ -3948,48 +3890,17 @@ function queueGuestInput(code,down){
   sendOnline({type:'key',code,down,seq,round:online.round});
   return seq;
 }
-function onlineKey(e,down) {
-  const player = online.role === 'host' ? 0 : 1;
-  const keyboard = roster[player].keys;
-  if (!keyboard.includes(e.code) || (phase !== 'fight' && e.target?.tagName === 'INPUT')) return;
-  e.preventDefault();
-  if (e.repeat) return;
-  if (phase === 'characters' && down) {
-    const index=keyboard.indexOf(e.code);
-    if (index === 4) confirmFighter(player);
-    else if (index < 2 && !locked[player]) chooseFighter(player,(tagTeam.highlighted(player)+characters.length+(index ? 1 : -1))%characters.length);
-  } else if (phase === 'fight') {
-    if (online.role === 'guest') {
-      const pressed=online.localKeys;
-      if (pressed.has(e.code)===down) return;
-      if (down) pressed.add(e.code);
-      else pressed.delete(e.code);
-      const seq=queueGuestInput(e.code,down);
-      const index=keyboard.indexOf(e.code);
-      if (down && !embrace) {
-        if (index===2) jump(online.visual,pressed);
-        if (index>=4) predictAttack(online.visual,index-4,seq);
-      }
-    }
-    else applyOnlineKey(player,e.code,down);
+function onlineSelectionKey(e) {
+  if(phase!=='characters' || e.repeat)return;
+  const player=Number(online.role==='guest');
+  const index=roster[player].keys.indexOf(e.code);
+  if(index===4){
+    e.preventDefault();
+    confirmFighter(player);
+  }else if(index>=0 && index<2 && !locked[player]){
+    e.preventDefault();
+    chooseFighter(player,(tagTeam.highlighted(player)+characters.length+(index ? 1 : -1))%characters.length);
   }
-}
-function applyOnlineKey(player,code,down) {
-  if(usesCombat2()){combat2.input(player,code,down);return;}
-  const index=roster[player].keys.indexOf(code);
-  if (index<0 || phase !== 'fight') return;
-  if (!down) {keys.delete(code);return}
-  if (keys.has(code)) return;
-  keys.add(code);
-  if (index===2 && !embrace) jump(fighters[player],keys);
-  if (index<2 && !embrace) {
-    const fighter=fighters[player];
-    if (!fighter.stun && !fighter.snare && !fighter.asleep && !fighter.sleepRecovery && !fighter.nap && !fighter.bedWalk && !fighter.charge) {
-      moveFighter(fighter,fighters[1-player],keys,.016);
-      fighter.x=Math.max(55,Math.min(905,fighter.x));
-    }
-  }
-  if (index>=4) attack(fighters[player],fighters[1-player],index-4);
 }
 function receiveOnline(message) {
   const guest = online.role === 'guest';
@@ -4020,14 +3931,13 @@ function receiveOnline(message) {
       }
       break;
     case 'ready':
-      if (phase === 'characters') {
+      if (phase === 'characters' && message.rules2===true) {
         if(tagTeam.enabled){
           if(message.tag!==true || !characters[message.kind] || !tagTeam.validReserve(message.reserve,message.kind))return;
           picks[other]=message.kind;
           tagTeam.reserves[other]=message.reserve;
           paintPick(other);
         }
-        online.remoteRules2=message.rules2===true;
         locked[other]=Boolean(message.ready);
         paintConfirmation(other);
       }
@@ -4036,17 +3946,15 @@ function receiveOnline(message) {
       if (guest && stages[message.index]) chooseStage(message.index);
       break;
     case 'start':
-      if (guest && Array.isArray(message.picks) && message.picks.length===2 && message.picks.every(kind=>characters[kind]) && stages[message.stageIndex]) {
+      if (guest && message.rules2===true && Array.isArray(message.picks) && message.picks.length===2 && message.picks.every(kind=>characters[kind]) && stages[message.stageIndex]) {
         const reserves=message.reserves;
-        const tag=message.rules2===true && Array.isArray(reserves) && reserves.length===2 &&
+        const tag=Array.isArray(reserves) && reserves.length===2 &&
           reserves.every((kind,player)=>tagTeam.validReserve(kind,message.picks[player]));
         if(reserves!=null && !tag)return;
         tagTeam.setEnabled(tag);
         if(tag)tagTeam.reserves.splice(0,2,...reserves);
         online.round=message.round;
-        online.rules2=typeof combat2!=='undefined' && message.rules2===true;
-        document.querySelector('#combat-rules').value=online.rules2 ? 'v2' : 'classic';
-        if(typeof combat2!=='undefined')combat2.start(online.rules2);
+        combat2.start();
         picks.splice(0,2,...message.picks);
         chooseStage(message.stageIndex);
         startFight();
@@ -4061,7 +3969,7 @@ function receiveOnline(message) {
         const next=online.inputBuffer.get(++online.acknowledgedInput);
         online.inputBuffer.delete(online.acknowledgedInput);
         online.handlingInput=next.seq;
-        try{applyOnlineKey(1,next.code,Boolean(next.down));}finally{online.handlingInput=0;}
+        try{combat2.input(1,next.code,Boolean(next.down));}finally{online.handlingInput=0;}
       }
       break;
     case 'state':

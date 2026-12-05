@@ -56,7 +56,7 @@ const combat2 = (() => {
   const heldCodes = new Map();
   const localInput=createInputMixer(route);
   const pending=[];
-  let hostTick=0, commandTick=0, accumulated=0, mode=false, menu=false, stopFrames=0, sequence=null;
+  let hostTick=0, commandTick=0, accumulated=0, menu=false, stopFrames=0, sequence=null;
   let remaps={};
   try {remaps=JSON.parse(localStorage.getItem('ure-combat-bindings') || '{}') || {};}catch {}
 
@@ -74,18 +74,13 @@ const combat2 = (() => {
     if(a?.hp)a.guardEnergy=Math.min(energy.max,a.guardEnergy+(blocked ? energy.blocked : energy.hit)*(repeated ? .5 : 1));
   }
   function profile(a){return profiles[a.kind];}
-  function active(){return online ? !!online.rules2 : mode;}
-  function selected(){return document.querySelector('#combat-rules').value==='v2';}
   function slotMap(player){
     const second=!online && !cpu.active && player===1;
     return actions.map((action,i)=>remaps[second ? 1 : 0]?.[action] ?? (second ? localSecond : standard)[i]);
   }
   function keyLabel(code){return code.replace(/^Key|^Digit/,'').replace('ArrowLeft','←').replace('ArrowRight','→').replace('ArrowUp','↑').replace('ArrowDown','↓').replace('ShiftRight','Shift dir.');}
   function renderControls(){
-    const old=document.querySelector('#combat-classic-controls');
     const modern=document.querySelector('#combat-v2-controls');
-    old.hidden=active();modern.hidden=!active();
-    if(!active())return;
     const players=online ? [online.role==='guest' ? 1 : 0] : cpu.active ? [0] : [0,1];
     modern.replaceChildren(...players.map(player=>{
       const element=document.createElement('p');
@@ -106,8 +101,8 @@ const combat2 = (() => {
       return element;
     }));
   }
-  function start(enabled) {
-    mode=enabled; menu=false;
+  function start() {
+    menu=false;
     document.querySelector('#combat-pause').hidden=true;
     renderControls();
   }
@@ -435,7 +430,7 @@ const combat2 = (() => {
     heldCodes.clear();
   }
   function setPaused(next){
-    if(next){release();classicInput.release();}
+    if(next)release();
     menu=next;
     document.querySelector('#combat-pause').hidden=!menu;
     if(menu){
@@ -907,7 +902,6 @@ const combat2 = (() => {
     return {kick:kick || d.low,index:poseIndex,active:d.active,lean,low:d.low,level:d.level,air:m.air,dashStrike:m.dashStrike,artIndex,shift,tilt};
   }
   function mount(){
-    if(new URLSearchParams(location.search).get('combat')==='2')document.querySelector('#combat-rules').value='v2';
     const actionPicker=document.querySelector('#combat-action');
     actions.forEach((action,i)=>{
       const option=document.createElement('option');option.value=action;option.textContent=actionLabels[i];actionPicker.append(option);
@@ -939,7 +933,7 @@ const combat2 = (() => {
     };
   }
   mount();
-  return {active,selected,start,attach,state,advance,keyboard,release,input,holdsGuard,defending,basic,move,afterMomentum,timers,
+  return {start,attach,state,advance,keyboard,release,input,holdsGuard,defending,basic,move,afterMomentum,timers,
     resolve,separate,bodyGap,box,pose,strikeLevel,drawDebug,drawDebugOverlay,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact,
     padInput,setPaused,isPaused:()=>menu,balance,maxHP,gravity,wall,impact,recordDamage,perfectGuard,debugContact};
 })();

@@ -230,7 +230,6 @@ const arenaUI = (() => {
       term.textContent=label;detail.textContent=value;list.append(term,detail);
     }
     move('Combate 2.0 · teclas padrão','Q / W / E · socos · A / S / D · chutes · F / G · especiais');
-    move('Clássico · teclas padrão','F · soco · R · chute · G / H · especiais');
     move('Especial 1',specials[kind][0]);move('Especial 2',specials[kind][1]);
     if(kind===0){
       const tokens={punch1:'Q',punch2:'W',punch3:'E',kick3:'D',forward:'frente',back:'trás',crouch:'↓'};
@@ -282,7 +281,6 @@ const arenaUI = (() => {
     setPlayMode(true);document.querySelector('#cpu-difficulty').value='easy';
     trainingConfig={life:document.querySelector('#practice-life').checked,energy:document.querySelector('#practice-energy').checked,
       dummy:document.querySelector('#practice-dummy').value};
-    document.querySelector('#combat-rules').value='v2';
     setMatchFormat(false);show('characters');
   };
   document.querySelector('#room-code').addEventListener('keydown',event=>{
