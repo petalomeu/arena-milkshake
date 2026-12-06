@@ -88,11 +88,11 @@ const combatPresentation = (() => {
     if(event.type==='cast' || event.type==='finish' || event.intensity>=3)impactAt=clock;
     if(notices[event.type]){
       const notice=notes[event.type==='perfectGuard' ? event.target : event.player];
-      if(notice){notice.label=notices[event.type];notice.until=clock+.95;}
+      if(notice){notice.label=event.type==='fury' && event.kind===2 ? maykimDrive.name.toUpperCase() : notices[event.type];notice.until=clock+.95;}
       return;
     }
     if(event.type==='ultimate'){
-      const technique=techniques[event.player];technique.label='O Último Berrante';technique.until=clock+1.3;
+      const technique=techniques[event.player];technique.label=championCommandMoves[event.kind]?.[championUltimates[event.kind]]?.name ?? 'Supremo';technique.until=clock+1.3;
     }
     if(event.type==='cast'){
       const t=techniques[event.player];
@@ -144,14 +144,14 @@ const combatPresentation = (() => {
           if(clock>=m.wait)m.trail=Math.max(hp,m.trail-dt*.48);
         }
         const attack=actor.v2?.attack;
-        if(actor.kind===0 && actor.v2){
+        if(championUltimates[actor.kind] && actor.v2){
           const ready=actor.guardEnergy>=combat2.balance.ultimateCost && !actor.v2.cinematic;
           if(ready && !m.supremeReady)m.supremeAt=clock;
           m.supremeReady=ready;
         }
         if(phase==='fight' && (attack?.directional || attack?.signature || attack?.pedro) && attack.id!==m.attack){
           m.attack=attack.id;techniques[i].label=actor.label;techniques[i].until=clock+.96;
-          if(attack.directional==='ultimate'){
+          if(attack.directional===championUltimates[actor.kind] && actor.v2?.cinematic?.type==='ultimate'){
             spotlight.at=clock;spotlight.player=i;spotlight.color=characterFXProfiles[actor.kind].primary;
           }
         }
@@ -253,11 +253,11 @@ const combatPresentation = (() => {
       ctx.beginPath();ctx.moveTo(at,py-6);ctx.lineTo(at+5,py-2);ctx.lineTo(at+3,py+4);
       ctx.lineTo(at,py+6);ctx.lineTo(at-3,py+4);ctx.lineTo(at-5,py-2);ctx.closePath();ctx.fill();
     }
-    if(actor.kind===0 && actor.v2){
+    if(championUltimates[actor.kind] && actor.v2){
       const v=actor.v2,config=combat2.balance,meter=v.furyActive ? v.furyActive/config.furyDuration : (v.fury ?? 0)/config.furyMax;
       const line=i?x+w-74:x;
       rect(ctx,line,y-7,74,2,'#453049');
-      stripe(ctx,line,y-7,74,2,meter,i,v.furyActive?'#fff3c6':'#edb454');
+      stripe(ctx,line,y-7,74,2,meter,i,actor.kind===2?'#d8adff':v.furyActive?'#fff3c6':'#edb454');
       if(v.fury>=config.furyMax || v.furyActive)type(ctx,'FÚRIA',i?x+w:x,y-10,10,'#ffcd7d',i?'right':'left');
       if(m.supremeReady && clock-m.supremeAt<1.35){
         ctx.globalAlpha=clamp((1.35-clock+m.supremeAt)*4,0,1);

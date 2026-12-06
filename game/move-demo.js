@@ -4,7 +4,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
   const tick=1/60;
   let spec,observer,onExit,kind=0,active=false,practice=false,playing=true,loop=true,soundOn=false,
     speed=1,showBoxes=false,clock=0,fraction=0,events=[],seen=[],history=[],failure='',result='',readFrame=0,
-    startHealth=0,actorHealth=0,impactCount=0,targetHitBaseline=0,settled=0,dirty=true;
+    startHealth=0,actorHealth=0,initialEnergy=0,impactCount=0,targetHitBaseline=0,settled=0,dirty=true;
   document.body.classList.add('embedded-move-demo');
 
   function key(actor,action){
@@ -83,6 +83,8 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     }
     a.guardEnergy=combat2.energy.max;b.guardEnergy=combat2.energy.max;
     if(spec.setup==='fury')a.v2.fury=combat2.balance.furyMax;
+    if(spec.setup==='grauMomentum')a.guardEnergy=combat2.energy.reserve;
+    initialEnergy=a.guardEnergy;
     if(spec.setup==='regen')a.hp=Math.round(a.maxHP/4);
     if(spec.setup==='ascension')a.hp=orsiAscensionHP+1;
     if(passive&&kind===13)b.ascended=true;
@@ -103,9 +105,9 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     if(spec.id==='fury')return a.v2.furyActive>0;
     if(spec.id==='ascension')return a.ascended;
     if(spec.id==='ultimate')return a.v2.cinematic?.type==='ultimate';
-    if(spec.id==='signature')return Boolean(attack?.signature && !attack.pedro);
-    if(spec.id==='airCombo')return attack?.air && (a.v2.chain>=2 || impactCount>=2);
-    if(spec.category==='combo' && pedroCombos[spec.id])return attack?.pedro?.id===spec.id;
+    if(spec.id==='signature')return Boolean(attack?.signature && !attack.pedro && !attack.combo);
+    if(spec.id==='airCombo' || spec.id==='grauAirCombo')return attack?.air && (a.v2.chain>=2 || impactCount>=2);
+    if(spec.category==='combo' && championLinkedCombos[kind]?.[spec.id])return (attack?.pedro ?? attack?.combo)?.id===spec.id;
     if(spec.slot)return Boolean(a.cool[spec.slot] && (a.netActionId||0)>targetHitBaseline);
     if(spec.id==='breaker')return a.v2.breakerUsed;
     if(spec.id==='escape')return a.v2.escape>0;
@@ -115,6 +117,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     if(spec.direction)return attack?.directional===spec.direction;
     if(spec.base)return attack?.name===spec.base;
     if(spec.id==='passive')return fighters[1].hp<startHealth;
+    if(spec.id==='grauMomentum')return a.guardEnergy>initialEnergy;
     return false;
   }
 
@@ -129,7 +132,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     if(!observer || !fighters)return;
     const [a,b]=fighters;
     observer({
-      seen:[...seen],history:[...history],score:Math.max(0,startHealth-b.hp),healing:Math.max(0,a.hp-actorHealth),hits:impactCount,
+      seen:[...seen],history:[...history],score:Math.max(0,startHealth-b.hp),healing:Math.max(0,a.hp-actorHealth),hits:impactCount,energyGained:Math.max(0,a.guardEnergy-initialEnergy),
       result:result || failure,playing,practice,frame:clock,state:{
         frozen:b.frozen,stun:b.stun,asleep:b.asleep,nap:a.nap,ascended:a.ascended,printed:a.printedTier,fury:a.v2.furyActive,baby:a.baby,cast:a.v2.cinematic?.type ?? ''
       }

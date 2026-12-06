@@ -75,7 +75,7 @@ const pedroDirectional = {
   low:{name:'Soco na Base',stance:'crouch',move:'punch1',art:'low-punch',damage:6,push:88,reach:71,center:57,low:true},
   charge:{name:'Investida do Peão',command:['forward','forward','kick3'],move:'punch3',art:'shoulder',
     damage:17,push:151,reach:93,center:100,start:12,recover:32,advance:500,upper:true,follow:true,dashCancel:true},
-  hornLift:{name:'Chifre de Touro',command:['crouch','forward','punch1'],move:'punch2',art:'uppercut',
+  hornLift:{name:'Chifre de Touro',jumpCancel:true,command:['crouch','forward','punch1'],move:'punch2',art:'uppercut',
     damage:12,push:92,reach:81,center:113,start:10,recover:20,launch:415,upper:true,follow:true},
   rodeoKick:{name:'Coice de Boi',command:['punch1','back','kick3'],opener:'punch1',standalone:true,move:'kick3',art:'power-kick',
     damage:20,push:335,reach:102,center:91,start:14,recover:30,bounce:true},
@@ -95,9 +95,43 @@ const maykimMoves = {
     landmarks:[31,-56,57,-97,150,-136,69,-83],gap:92,times:[20,26],description:'Pule e use o chute forte no ar. A bicicleta avança e pode acertar um oponente em pé.'},
   grauRush:{name:'Grau Relâmpago',category:'directional',command:['forward','forward','kick2'],dashCancel:true,
     move:'kick2',art:'rush',damage:12,push:160,reach:100,center:137,start:7,recover:19,advance:670,upper:true,follow:true,
-    landmarks:[12,-67,71,-107,147,-144,53,-71],gap:156,description:'Acelere com dois toques para frente e pressione chute médio. Em acerto, o golpe abre continuação.'}
+    landmarks:[12,-67,71,-107,147,-144,53,-71],gap:156,description:'Acelere com dois toques para frente e pressione chute médio. Em acerto, o golpe abre continuação.'},
+  grauKnee:{name:'Joelhada do Grau',category:'directional',stance:'forward',move:'kick2',art:'knee',
+    damage:10,push:101,reach:79,center:117,start:8,recover:17,upper:true,gap:64,description:'Joelhada rápida que intercepta quem se aproxima.'},
+  grauHook:{name:'Contramão',category:'directional',stance:'back',move:'punch2',art:'hook',
+    damage:10,push:173,reach:82,center:129,start:9,recover:17,upper:true,gap:67,description:'Recolha o corpo e contra-ataque com um gancho curto.'},
+  grauLow:{name:'Rasteira de Garagem',category:'directional',stance:'crouch',move:'kick1',art:'sweep',
+    damage:8,push:119,reach:88,center:24,start:8,recover:16,low:true,gap:70,description:'Ataque baixo que precisa ser defendido agachado.'},
+  grauLift:{name:'Subida de Giro',category:'directional',command:['crouch','forward','punch1'],move:'punch2',art:'knee',
+    damage:11,push:75,reach:85,center:113,start:10,recover:20,launch:415,upper:true,follow:true,jumpCancel:true,gap:68,
+    description:'Lança o adversário. Pule após o impacto para segui-lo no ar.'},
+  grauBrake:{name:'Freio de Mão',category:'directional',command:['kick2','back','punch2'],opener:'kick2',move:'punch2',art:'hook',
+    damage:15,push:226,reach:100,center:115,start:9,recover:22,upper:true,advance:490,gap:74,description:'Depois de acertar o chute médio, recue e responda com um gancho.'},
+  grauOverload:{name:'Descarga do Grau',category:'super',command:['crouch','back','kick3'],move:'kick3',art:'sweep',
+    cost:100,damage:42,push:308,reach:132,center:32,start:17,recover:33,low:true,launch:290,gap:103,
+    description:'Concentra toda a energia numa descarga rasteira. Pode ser defendida agachado.'},
+  grauGrab:{name:'Chave de Pista',category:'grab',stance:'forward',move:'punch3',art:'grab',
+    damage:15,push:222,reach:63,center:102,start:10,recover:28,grab:true,gap:64,
+    description:'Captura a curta distância e projeta o oponente. Durante o início da captura, o alvo pode escapar com defesa e soco fraco.'},
+  grauUltimate:{name:'Grau Supremo',category:'ultimate',move:'kick3',art:'ultimate',
+    damage:56,push:388,reach:139,center:112,upper:true,start:20,recover:36,knockup:321,gap:91,
+    description:'Arrancada espectral e chute descendente. Requer 100 de energia. Fora de um choque, pode ser bloqueado com defesa em pé.'}
 };
+
+const maykimCombos={
+  grauShift:{name:'Troca de Marcha',command:['punch1','punch1','kick2'],gap:66,hits:[
+    {move:'kick2',art:'knee',damage:11,push:68,reach:92,center:108},
+    {move:'punch3',art:'hook',damage:17,push:212,reach:92,center:122}
+  ]},
+  grauCurve:{name:'Curva Fechada',command:['punch2','crouch','punch3'],gap:67,hits:[
+    {move:'kick1',art:'sweep',damage:10,push:74,reach:101,center:32,low:true},
+    {move:'kick3',art:'spin',damage:17,push:252,reach:112,center:122}
+  ]}
+};
+const maykimDrive={name:'Motor no Vermelho',passive:'No Embalo',energy:4,walk:1.09,accel:1.16,dash:1.12};
 const championCommandMoves={0:pedroDirectional,2:maykimMoves};
+const championLinkedCombos={0:pedroCombos,2:maykimCombos};
+const championUltimates={0:'ultimate',2:'grauUltimate'};
 
 function paintChampionBurst(ctx, style, progress, size, face, count, slot = 0) {
   const primary = slot === 2 ? style.accent : style.color;

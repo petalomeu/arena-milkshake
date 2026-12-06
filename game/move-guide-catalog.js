@@ -50,10 +50,26 @@ const moveGuideCatalog=(()=>{
       ...(kind===14 && i===1?{description:'Transformação temporária com impacto em volta do campeão.'}:{}),
       ...(kind===1 && i===0?{description:'Agarrão a curta distância. O adversário pode saltar para escapar.'}:{})
     }));
-    if(kind===2)for(const [id,move] of Object.entries(maykimMoves)){
-      moves.push({id,name:move.name,category:move.category,
-        steps:move.command?sequence(move.command):[hold('jump'),tap(move.airInput)],base:move.move,
-        direction:id,gap:move.gap,times:move.times,description:move.description});
+    if(kind===2){
+      for(const [id,move] of Object.entries(maykimMoves)){
+        if(move.category==='ultimate')continue;
+        const steps=move.command ? sequence(move.command) : move.airInput
+          ? [hold('jump'),tap(move.airInput)] : [hold(move.stance),tap(move.move)];
+        moves.push({id,name:move.name,category:move.category,steps,base:move.move,cost:move.cost,
+          direction:id,gap:move.gap,times:move.times,description:move.description});
+      }
+      for(const [id,combo] of Object.entries(maykimCombos)){
+        moves.push({id,name:combo.name,category:'combo',steps:sequence(combo.command),gap:combo.gap,description:'Confirme o primeiro golpe para ligar os outros dois.'});
+      }
+      moves.push({id:'grauAirCombo',name:'Giro Aéreo',category:'combo',gap:68,
+        steps:[...sequence(maykimMoves.grauLift.command),hold('jump'),tap('punch1'),tap('punch2')],
+        times:[20,25,30,49,56,64],description:'Lance com Subida de Giro e siga com dois socos no ar.'});
+      moves.push({id:'fury',name:maykimDrive.name,category:'passive',setup:'fury',
+        steps:[hold('guard'),tap('special1'),tap('punch1')],duration:combat2.balance.furyDuration/60,
+        description:'Com Fúria cheia, ative para acelerar a corrida, a arrancada e os avanços dos golpes.'});
+      moves.push({id:'grauMomentum',name:maykimDrive.passive,category:'passive',steps:[],setup:'grauMomentum',
+        demonstration:sequence(maykimMoves.grauRush.command),gap:maykimMoves.grauRush.gap,
+        description:'Acertar Grau Relâmpago concede '+maykimDrive.energy+' de energia adicional.'});
     }
     if(kind===0){
       for(const [id,combo] of Object.entries(pedroCombos)){
@@ -71,12 +87,14 @@ const moveGuideCatalog=(()=>{
       moves.push({id:'airCombo',name:'Chifre de Touro · continuação aérea',category:'combo',gap:65,
         steps:[...sequence(pedroDirectional.hornLift.command),hold('jump'),tap('punch1'),tap('punch2')],
         times:[20,25,30,49,56,64],description:'Lance com Chifre de Touro e pule após os frames ativos para continuar no ar.'});
-      moves.push({id:'ultimate',name:pedroDirectional.ultimate.name,category:'ultimate',direction:'ultimate',
-        steps:[hold('guard'),tap('special1','special2')],gap:78,cost:combat2.balance.ultimateCost,maxFrames:310,description:descriptions.ultimate});
       moves.push({id:'fury',name:'Fúria do Rodeio',category:'passive',setup:'fury',
         steps:[hold('guard'),tap('special1'),tap('punch1')],description:descriptions.fury,
         duration:combat2.balance.furyDuration/60});
     }
+    const supreme=championCommandMoves[kind]?.[championUltimates[kind]];
+    if(supreme)moves.push({id:'ultimate',name:supreme.name,category:'ultimate',direction:championUltimates[kind],
+      steps:[hold('guard'),tap('special1','special2')],gap:supreme.gap ?? 78,cost:combat2.balance.ultimateCost,
+      maxFrames:310,description:supreme.description ?? descriptions.ultimate});
     if(kind===9)moves.push({id:'ascension',name:'Transformação do Orsi',category:'passive',steps:[],setup:'ascension',
       description:'A forma ampliada é ativada ao perder vida e chegar a '+orsiAscensionHP+' pontos ou menos.'});
     if(characters[kind].passive){

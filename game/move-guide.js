@@ -130,7 +130,8 @@ const arenaMoveGuide=(()=>{
     if(data.state.nap>0)scores.push('Em cochilo');
     if(data.state.printed>=0)scores.push('Item impresso');
     if(data.state.ascended)scores.push('Transformado');
-    if(data.state.fury>0)scores.push('Fúria');
+    if(data.state.fury>0)scores.push(kind===2?maykimDrive.name:'Fúria');
+    if(selected?.id==='grauMomentum' && data.energyGained)scores.push('+'+number.format(data.energyGained)+' energia');
     if(data.state.baby>0)scores.push('Transformado');
     const message=practice ? data.result || 'Execute o comando · Esc ou Menu volta' : scores.length ? '' : data.result;
     const line=[...scores,message].filter(Boolean).join(' · ');

@@ -159,8 +159,9 @@ const arenaFX = (()=>{
     }
     if(['fury','rodeo','ultimateImpact','perfectGuard','wallBounce','breaker','throwEscape'].includes(e.type)){
       const ground=e.type==='fury' || e.type==='ultimateImpact';
-      burst(e,ground ? 'dust' : e.type==='rodeo' ? 'wave' : shape,s.burst,1.15);
-      burst(e,ground || e.type==='rodeo' ? 'ember' : 'spark',Math.ceil(s.burst*.6),.8);
+      const electric=ground && e.kind===2;
+      burst(e,electric?'bolt':ground?'dust':e.type==='rodeo'?'wave':shape,s.burst,1.15);
+      burst(e,electric?'coin':ground||e.type==='rodeo'?'ember':'spark',Math.ceil(s.burst*.6),.8);
       ring(e,ground);impactAudio?.(e);
       if(e.type==='ultimateImpact')screen={...e,power:4.8,at:clock};
       return true;
@@ -244,14 +245,14 @@ const arenaFX = (()=>{
     if(stage===1 && attack.signature)emit({...event,type:'combo'});
     if(stage===1 && attack.directional==='stomp')emit({...event,type:'land',y:a.y,intensity:4});
   }
-  function observeBerrante(a,state){
+  function observeUltimate(a,state){
     const shot=a.v2?.cinematic,horn=typeof combat2==='undefined' ? 61 : combat2.balance.ultimateHorn;
     if(shot?.type!=='ultimate'){state.horn=false;return;}
     if(state.horn || shot.age<horn)return;
     state.horn=true;
     const e=actorEvent('cast',a,a.x+a.face*55,a.y-186,3);
     const p=characterFXProfiles[a.kind];
-    ring(e,false);burst(e,'ember',presets[settings.quality].burst,.78);
+    ring(e,false);burst(e,a.kind===2?'bolt':'ember',presets[settings.quality].burst,.78);
     const hoof=actorEvent('land',a,a.x-a.face*52,a.y,2);
     burst(hoof,'dust',Math.ceil(presets[settings.quality].burst*.7),.76);
   }
@@ -284,7 +285,7 @@ const arenaFX = (()=>{
       const guarding=Boolean(options.guarding?.[a.i]);
       if(a.hp){
         observeAttack(a,state,options.moves);
-        if(a.kind===0)observeBerrante(a,state);
+        if(championUltimates[a.kind])observeUltimate(a,state);
         if(a.vy<0 && (a.y<ground-2 && state.y>=ground-2 || a.v2?.jumps===2 && state.jumps!==2))emit(actorEvent('jump',a,a.x,a.y,a.v2?.jumps===2 ? 2 : 1));
         if(a.y>=ground-1 && state.y<ground-5)emit(actorEvent('land',a,a.x+a.vx*.025,ground,state.vy>270 || a.tumble ? 3 : 2));
         if(guarding && !state.guard)emit(actorEvent('guard',a,a.x+a.face*24,a.y-69));

@@ -3440,7 +3440,7 @@ function fighter(a,pressed = keys,quality='high') {
   const chargeFrame = a.kind===3 && (state==='transform' || state==='dash')
     ? Math.min(tiles.length-1,Math.max(0,Math.floor((state==='transform' ? (.62-a.charge)/.14 : (.48-a.charge)/.48)*tiles.length)))
     : frameIndex;
-  const hornPose=shot ? shot.age<20 || shot.age>=shot.length-14 ? sprites[0].special[0]
+  const hornPose=shot && a.kind===0 ? shot.age<20 || shot.age>=shot.length-14 ? sprites[0].special[0]
     : shot.age<combat2.balance.ultimateHorn ? specialSequence['0-sequence-horn-lift'] : specialSequence['0-sequence-horn-cast'] : null;
   const preferred=hornPose || (!authored && featuredSpecialPose(a,state,castElapsed)) || (a.kind===pupinhoJr && jrFrames[pupinhoJrPose(a,state,modernPose)]) || tiles[chargeFrame];
   const tile=preferred?.complete && preferred.naturalWidth ? preferred : sprites[a.kind].idle.find(image=>image.complete && image.naturalWidth);
@@ -3477,8 +3477,8 @@ function fighter(a,pressed = keys,quality='high') {
   const signature=modernPose && move?.signature && move.age<=move.startup && !reduceMotion.matches
     ? championAnimations.sample(a.kind,'combo',move.age/move.startup) : null;
   const gesture=signature || ((visibleGesture || state==='idle' && personality?.type==='idle') && !reduceMotion.matches ? personality : null);
-  const grauFrame=a.kind===2 && !shot && !authored && !special && !hasCast && !a.charge &&
-    maykimAnimation.pick(a,state,move,modernPose,ground,reduceMotion.matches);
+  const grauFrame=a.kind===2 && (shot ? maykimAnimation.cinematic(shot) : !authored && !special && !hasCast && !a.charge &&
+    maykimAnimation.pick(a,state,move,modernPose,ground,reduceMotion.matches));
   const recoil=pilot ? 0 : fx?.hitReaction(a) ?? 0;
   const combatPoseTransform=!pilot && !grauFrame && !authored && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
   if(combatPoseTransform){
@@ -3731,6 +3731,31 @@ function drawRodeo(a,target){
   ctx.drawImage(goldenBull,-width/2,-height,width,height);ctx.restore();
 }
 
+function drawGrauFinish(a,target,quality){
+  if(a.kind!==2 || (!a.v2?.furyActive && a.v2?.cinematic?.type!=='ultimate'))return;
+  const shot=a.v2.cinematic?.type==='ultimate' ? a.v2.cinematic : null;
+  const light=ctx.createRadialGradient(a.x,a.y-90,18,a.x,a.y-90,146);
+  light.addColorStop(0,'#e5b8ff63');light.addColorStop(.55,'#9962ff38');light.addColorStop(1,'#8f6bff00');
+  rect(a.x-146,a.y-236,292,292,light);
+  if(!shot || quality==='low' || reduceMotion.matches)return;
+  const contact=combat2.balance.ultimateImpact;
+  const travel=(shot.age-(contact-68))/68;
+  if(travel<=0 || travel>=1)return;
+  const bike=maykimBikeFor(a,target);
+  if(!readyImage(bike))return;
+  const start=a.x-a.face*210,x=start+(target.x-start)*travel;
+  const opacity=Math.sin(travel*Math.PI)*.55;
+  ctx.save();
+  ctx.globalAlpha=opacity;ctx.filter='grayscale(1) sepia(1) hue-rotate(206deg) saturate(3) brightness(1.45)';
+  drawEffectSprite(bike,x,ground+3,326,a.face);
+  ctx.filter='none';ctx.strokeStyle='#ca92ff';ctx.lineWidth=2.4;
+  for(let i=0;i<3;i++){
+    const y=ground-52-i*27;
+    ctx.beginPath();ctx.moveTo(x-a.face*(98+i*22),y+12);ctx.quadraticCurveTo(x-a.face*38,y-5,x+a.face*60,y);ctx.stroke();
+  }
+  ctx.restore();
+}
+
 function hudStatus(actor,i){
   if(actor.kind===7)return 'Evolução '+evolution(actor);
   if(actor.kind===11)return 'Felicidade '+happiness(actor,fighters[1-i]);
@@ -3846,7 +3871,10 @@ function frame(now) {
   drawEffects('back');
   fx?.afterimages(ctx);
   const poses=fx?.poses(actors) ?? actors;
-  for(const a of poses)drawRodeo(a,poses[1-a.i]);
+  for(const a of poses){
+    drawRodeo(a,poses[1-a.i]);
+    drawGrauFinish(a,poses[1-a.i],quality);
+  }
   if(phase==='fight' && usesCombat2())for(const a of poses)fx?.anticipation(ctx,a,combat2.definitions);
   for(let i=0;i<poses.length;i++)fighter(poses[i],i===1 && online?.role==='guest' && phase==='fight' ? online.localKeys : keys,quality);
   drawEffects('front');
@@ -4200,7 +4228,7 @@ function guestBasicPose(move,preview,player){
   const contactEnd=move.startup+combat2.definitions[move.name].active;
   const total=contactEnd+move.recovery;
   // A delayed snapshot can skip the active interval. Display its impact pose once.
-  if((move.pedro || move.directional) && !timeline.impactDrawn && timeline.age>=move.startup &&
+  if((move.pedro || move.combo || move.directional) && !timeline.impactDrawn && timeline.age>=move.startup &&
       (timeline.age<contactEnd || move.age>=move.startup && move.age<total)){
     timeline.impactDrawn=true;
     return {...move,age:Math.min(timeline.age,contactEnd-1)};
@@ -4242,14 +4270,18 @@ function advanceGuestVisual(dt) {
       const walking=!(confirmed.action || preview || confirmed.v2.dash || confirmed.v2.escape || confirmed.charge || confirmed.v2.crouch || confirmed.asleep);
       const lead=Math.min(.12,(online.lead ?? .04)+(performance.now()-(online.stateReceivedAt || performance.now()))/1000);
       const motion=online.motionPreview;
-      let desired=confirmed.x+(walking ? direction*Math.min(45,p.walk*lead*(guarding ? .44 : 1)) : confirmed.v2.dash ? confirmed.v2.direction*p.dash*lead : confirmed.v2.attack?.signature ? confirmed.v2.move*lead : 0);
+      const drive=confirmed.kind===2 && confirmed.v2.furyActive>0 ? maykimDrive : null;
+      const attack=confirmed.v2.attack;
+      const advance=attack?.signature || championCommandMoves[confirmed.kind]?.[attack?.directional]?.advance;
+      let desired=confirmed.x+(walking ? direction*Math.min(45,p.walk*(drive?.walk ?? 1)*lead*(guarding ? .44 : 1))
+        : confirmed.v2.dash ? confirmed.v2.direction*p.dash*(drive?.dash ?? 1)*lead : advance ? confirmed.v2.move*lead : 0);
       let desiredY=confirmed.y<ground?Math.min(ground,confirmed.y+confirmed.vy*lead+650*lead*lead):ground;
       if(motion?.kind==='jump'){
         const t=(performance.now()-motion.startedAt)/1000;
         desiredY=Math.min(ground,motion.y+motion.vy*t+650*t*t);
       }else if(motion?.kind==='dash'){
         const t=Math.min(motion.duration,(performance.now()-motion.startedAt)/1000);
-        desired=motion.x+motion.direction*p.dash*t*(motion.direction===confirmed.face?1:.88);
+        desired=motion.x+motion.direction*p.dash*(drive?.dash ?? 1)*t*(motion.direction===confirmed.face?1:.88);
       }
       if(!direction && online.pendingInputs.some(input=>['left','right'].includes(input.code)))desired=paint.x;
       const separation=combat2.bodyGap({...confirmed,y:desiredY},opponent);
