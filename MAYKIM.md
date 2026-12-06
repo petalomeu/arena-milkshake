@@ -21,7 +21,7 @@ Maykim acelera e troca de direção mais rápido, avança com dois toques para f
 | No Embalo | Passiva do Grau Relâmpago | O acerto concede quatro pontos de energia adicionais. |
 | Grau Supremo | Segure defesa e pressione F + G com 100 de energia | Moto espectral e chute descendente. Pode ser defendido em pé. |
 
-Frente acompanha o lado do adversário. No controle, volte o analógico ao centro entre os dois toques. O jogo mostra os comandos conforme o remapeamento no guia interativo e na pausa.
+A defesa do perfil principal usa Shift esquerdo por padrão. Frente acompanha o lado do adversário. No controle, volte o analógico ao centro entre os dois toques. O jogo mostra os comandos conforme o remapeamento no guia interativo e na pausa.
 
 ## Arte
 

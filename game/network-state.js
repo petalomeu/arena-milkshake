@@ -12,7 +12,7 @@ const ArenaWire=(()=>{
   Object.assign(v2Defaults,{airCut:false,crouch:false,emergencyUsed:false,lastLeft:-99,lastRight:-99,attack:null,buffer:null,repetition:null});
   const staticFields=new Set('i kind keys name subtitle portrait passive color crop'.split(' '));
   const actorNames=new Set(actorFields),v2Names=new Set(v2Fields);
-  const hostOnly=new Set(['commands','guardAt','furyLast','supremeKey','juggle','debugContact','debugDamage','debugCombo']);
+  const hostOnly=new Set(['commands','guardAt','furyLast','supremeKey','saluteFrom','juggle','debugContact','debugDamage','debugCombo']);
   const phases=['countdown','fight','end'];
   const rounded=value=>{
     if(typeof value==='number')return Number.isFinite(value)?Math.round(value*1000)/1000:0;

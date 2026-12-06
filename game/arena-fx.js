@@ -256,7 +256,10 @@ const arenaFX = (()=>{
     const hoof=actorEvent('land',a,a.x-a.face*52,a.y,2);
     burst(hoof,'dust',Math.ceil(presets[settings.quality].burst*.7),.76);
   }
+  let fatigueEnabled=true;
+  const fatigued=a=>fatigueEnabled && a.hp>0 && a.hp<23;
   function observe(actors,phase,ground,options={}){
+    fatigueEnabled=!options.infiniteLife;
     if(!phases.includes(phase))return;
     if(phase==='countdown' && previousPhase!=='countdown'){
       const pair=actors.map(a=>a.kind).sort((a,b)=>a-b).join(':');
@@ -289,7 +292,7 @@ const arenaFX = (()=>{
         if(a.vy<0 && (a.y<ground-2 && state.y>=ground-2 || a.v2?.jumps===2 && state.jumps!==2))emit(actorEvent('jump',a,a.x,a.y,a.v2?.jumps===2 ? 2 : 1));
         if(a.y>=ground-1 && state.y<ground-5)emit(actorEvent('land',a,a.x+a.vx*.025,ground,state.vy>270 || a.tumble ? 3 : 2));
         if(guarding && !state.guard)emit(actorEvent('guard',a,a.x+a.face*24,a.y-69));
-        if(a.hp<23 && !state.fatigue){emit(actorEvent('fatigue',a));state.fatigue=true;}
+        if(fatigued(a) && !state.fatigue){emit(actorEvent('fatigue',a));state.fatigue=true;}
         if(moving && !sprint && a.y>=ground-1 && clock-state.step>style.stride*.0021){
           emit(actorEvent('step',a,a.x-a.face*12,ground+2));state.step=clock;
         }
@@ -408,7 +411,7 @@ const arenaFX = (()=>{
   }
   function trace(ctx,a,definitions){
     if(!a.hp || settings.quality==='low')return;
-    if(a.hp<23 && !reduced.matches){
+    if(fatigued(a) && !reduced.matches){
       const pace=Math.sin(clock*4+a.i)*.5+.5;
       ctx.save();ctx.globalAlpha=.14+pace*.09;ctx.strokeStyle=characterFXProfiles[a.kind].secondary;ctx.lineWidth=1.7;
       ctx.beginPath();ctx.ellipse(a.x,a.y+3,38+pace*8,7+pace*3,0,0,Math.PI*2);ctx.stroke();ctx.restore();
@@ -574,7 +577,7 @@ const arenaFX = (()=>{
       }
     }
     for(const c of captions){
-      if(!c || clock>=c.until)continue;
+      if(!c || clock>=c.until || c.type==='fatigue' && !fatigueEnabled)continue;
       ctx.save();ctx.globalAlpha=Math.min(1,(c.until-clock)*3);ctx.textAlign='center';ctx.font='bold 16px sans-serif';
       ctx.shadowColor='#12101d';ctx.shadowBlur=5;ctx.fillStyle=c.color;
       ctx.fillText(c.line,limit(c.x,145,815),c.y,290);ctx.restore();
@@ -583,7 +586,7 @@ const arenaFX = (()=>{
   function clear(){
     stopVoiceAudio?.();
     active=waveIndex=ghostIndex=peak=0;screen=cinema=held=previousDraw=null;
-    hitstopUntil=slowUntil=0;previousPhase=undefined;
+    hitstopUntil=slowUntil=0;previousPhase=undefined;fatigueEnabled=true;
     if(typeof combatView!=='undefined')combatView.reset();
     taunts.fill(0);captions.fill(null);reactions.fill(null);waves.forEach(w=>w.life=0);ghosts.forEach(g=>g.life=0);
     for(const accent of accents)accent.life=0;
@@ -598,9 +601,9 @@ const arenaFX = (()=>{
     const profile=characterFXProfiles[a.kind];
     if(!profile)return null;
     const reacting=reactions[a.i] && clock-reactions[a.i].at<.22 && a.hp>0 && previousPhase!=='end';
-    const matching=cue?.kind===a.kind;
+    const matching=cue?.kind===a.kind && (cue.type!=='fatigue' || fatigueEnabled);
     const type=reacting ? 'reaction' : matching && (clock<cue.until || previousPhase==='end' && ['victory','defeat'].includes(cue.type))
-      ? cue.type : a.hp>0 && a.hp<23 ? 'fatigue' : 'idle';
+      ? cue.type : fatigued(a) ? 'fatigue' : 'idle';
     const seconds=reacting ? clock-reactions[a.i].at : type==='fatigue' && (!matching || clock>=cue.until)
       ? (clock+a.i*.19)%1.10 : type==='idle' ? clock+a.i*.23 : matching ? clock-cue.started : 0;
     const authored=type==='victory' || type==='taunt' && seconds<1.25 ? championAnimations.authored(a.kind,type,seconds,reduced.matches) : null;

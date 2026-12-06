@@ -13,7 +13,7 @@ const combat2 = (() => {
   const debugEnabled=typeof location!=='undefined' && ['localhost','127.0.0.1','::1'].includes(location.hostname) && new URLSearchParams(location.search).has('boxes');
   const actions = ['left','right','jump','crouch','guard','punch1','punch2','punch3','kick1','kick2','kick3','special1','special2','tag'];
   const actionLabels = ['Esquerda','Direita','Pular','Agachar','Defesa dedicada','Soco fraco','Soco médio','Soco forte','Chute fraco','Chute médio','Chute forte','Especial 1','Especial 2','Trocar campeão'];
-  const standard = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftRight','KeyQ','KeyW','KeyE','KeyA','KeyS','KeyD','KeyF','KeyG','KeyT'];
+  const standard = ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','ShiftLeft','KeyQ','KeyW','KeyE','KeyA','KeyS','KeyD','KeyF','KeyG','KeyT'];
   const localSecond = ['KeyJ','KeyL','KeyI','KeyK','KeyO','Digit7','Digit8','Digit9','KeyU','KeyH','KeyN','KeyP','KeyM','KeyY'];
   const definitions = {
     punch1:{label:'SOCO FRACO',damage:4,start:4,active:3,recover:8,reach:62,center:96,height:33,stun:10,block:5,push:94,level:1},
@@ -67,7 +67,16 @@ const combat2 = (() => {
   const pending=[];
   let hostTick=0, commandTick=0, accumulated=0, menu=false, stopFrames=0, sequence=null;
   let remaps={};
-  try {remaps=JSON.parse(localStorage.getItem('ure-combat-bindings') || '{}') || {};}catch {}
+  try {
+    remaps=JSON.parse(localStorage.getItem('ure-combat-bindings') || '{}') || {};
+    if(!remaps[0]?.guard){
+      // The old default reserved Right Shift. Reuse it if a saved action already used Left Shift.
+      for(const profile of Object.values(remaps)){
+        const action=Object.keys(profile ?? {}).find(key=>profile[key]==='ShiftLeft');
+        if(action)profile[action]='ShiftRight';
+      }
+    }
+  }catch {}
 
   function state() {
     return {move:0,jumps:0,airCut:false,dash:0,dashWait:0,dashCombo:0,direction:0,lastLeft:-99,lastRight:-99,
@@ -87,7 +96,7 @@ const combat2 = (() => {
     const second=!forceMain && !online && !cpu.active && player===1;
     return actions.map((action,i)=>remaps[second ? 1 : 0]?.[action] ?? (second ? localSecond : standard)[i]);
   }
-  function keyLabel(code){return code.replace(/^Key|^Digit/,'').replace('ArrowLeft','←').replace('ArrowRight','→').replace('ArrowUp','↑').replace('ArrowDown','↓').replace('ShiftRight','Shift dir.');}
+  function keyLabel(code){return code.replace(/^Key|^Digit/,'').replace('ArrowLeft','←').replace('ArrowRight','→').replace('ArrowUp','↑').replace('ArrowDown','↓').replace('ShiftLeft','Shift esq.').replace('ShiftRight','Shift dir.');}
   function renderControls(){
     const modern=document.querySelector('#combat-v2-controls');
     const players=online ? [online.role==='guest' ? 1 : 0] : cpu.active ? [0] : [0,1];
@@ -696,7 +705,10 @@ const combat2 = (() => {
       for(const cast of s.landed){
         const b=fighters[1-cast.player];
         if(!clash)interrupt(b);
-        if(b.hp){b.tumble=.45;b.vy=-(directionalMoves[cast.attack.directional].knockup ?? 345);}
+        if(b.hp){
+          b.v2.saluteFrom=fighters[cast.player].kind;
+          b.tumble=.45;b.vy=-(directionalMoves[cast.attack.directional].knockup ?? 345);
+        }
       }
     }
     if(age>=balance.ultimateImpact)for(const {player} of s.landed){

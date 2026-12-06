@@ -33,7 +33,7 @@ Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repeti
 | Pedro | Três combos preservados, comandos distintos para a ombrada, o gancho, o coice e o pisão, Laço com defesa ativa, Fúria e especial cinematográfico. A Fúria ganha 8 por acerto, mais bônus por sequência e contra-ataque, e perde 8 por segundo após 3 segundos sem contato. |
 | Combate avançado | Contra-ataque acrescenta 4 frames de hitstun. A defesa perfeita tem 4 frames, preserva energia e reduz bloqueio e recuo. Defesa + pulo interrompe combos nas condições de recuo por 50 de energia, uma vez por campeão por round. O teto de sequência é de seis impactos encadeados, com proteção de recuperação, gravidade e hitstun progressivos. Há limites de um lançamento e um rebote por sequência. |
 | Supremo | O anfitrião compromete a cena na ativação, toca o berrante no frame 61, resolve o dano no frame 180 e devolve os controles no frame 228. Um segundo supremo aceito em até 9 ticks locais (150 ms) ou 18 ticks online (300 ms) entra na mesma cena e cada participante recebe um impacto, inclusive em nocaute duplo. A margem online acomoda o transporte dos comandos. |
-| Queda e comemoração | Ao tocar o chão após uma derrubada, o campeão fica protegido por 2,05 segundos. A recuperação em pé ocupa os 0,22 s finais. O rival apto comemora por 1,08 s; numa queda dupla os dois recuperam. |
+| Queda e comemoração | Ao tocar o chão após uma derrubada, o campeão fica protegido por 2,05 segundos. A recuperação em pé ocupa os 0,22 s finais. O rival apto comemora por 1,08 s após acertar um supremo que provoca a queda. Numa queda dupla os dois recuperam. |
 
 ## Arquivos e configuração
 

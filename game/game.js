@@ -352,6 +352,7 @@ const stageCards = [...document.querySelectorAll('.stage-card')];
 const visibleHeadGrowth=[0,0];
 let fighters, effects, time, phase, banner, last, embrace, audio, reaction, reactionStarted, waitingForPedro;
 let trainingConfig=null;
+const infiniteTrainingLife=()=>Boolean(trainingConfig?.life && !online);
 const embeddedMoveDemo=window.parent!==window && new URLSearchParams(location.search).get('move-demo')==='1';
 const healthLimit=a=>a.maxHP ?? 100;
 const fx = typeof arenaFX==='undefined' ? null : arenaFX;
@@ -627,7 +628,7 @@ function damageFighter(target,damage,playHurt=false) {
   if(damage>0 && target.v2)target.guardDelay=1;
   const before=target.hp;
   const multiplier=target.v2 ? combat2.balance.damage : .55;
-  target.hp=Math.max(trainingConfig?.life && !online ? 1 : 0,target.hp-damage*multiplier*(target.kind===1 && target.affection>0 ? .85 : 1));
+  target.hp=Math.max(infiniteTrainingLife() ? 1 : 0,target.hp-damage*multiplier*(target.kind===1 && target.affection>0 ? .85 : 1));
   if(target.hp<before && (target.i===0 || target.i===1))presentation?.damage(target.i);
   if (target.kind===9 && target.hp>0 && target.hp<=orsiAscensionHP && !target.ascended) {
     target.ascended=true;
@@ -2961,19 +2962,24 @@ function applyMomentum(a,dt) {
   if(usesCombat2() && a.v2)combat2.afterMomentum(a,wasAirborne);
 }
 function landKnockdown(a){
-  a.knockedFor=knockdownTiming.hold;a.fallPending=false;a.saluteAwarded=false;a.vx=0;
+  a.knockedFor=knockdownTiming.hold;a.fallPending=false;a.vx=0;
 }
 function updateKnockdowns(dt){
   for(const a of fighters){
-    if(a.knockedFor>0){a.knockedFor=Math.max(0,a.knockedFor-dt);if(!a.knockedFor)a.tumble=0;}
+    if(a.knockedFor>0){
+      a.knockedFor=Math.max(0,a.knockedFor-dt);
+      if(!a.knockedFor){a.tumble=0;delete a.v2?.saluteFrom;}
+    }
     if(a.saluteFor>0)a.saluteFor=Math.max(0,a.saluteFor-dt);
   }
   for(const b of fighters){
-    if(!b.hp || b.saluteAwarded || (b.knockedFor ?? 0)<knockdownTiming.salute+knockdownTiming.rise)continue;
+    if(!b.hp || b.v2?.saluteFrom===undefined || (b.knockedFor ?? 0)<knockdownTiming.salute+knockdownTiming.rise)continue;
     const a=fighters[1-b.i];
+    if(a.kind!==b.v2.saluteFrom)continue;
     if(!a.hp || a.y<ground || a.knockedFor || a.stun || a.tumble || a.action>.03 || a.v2?.attack || a.charge ||
       a.frozen || a.bedWalk || a.asleep || a.nap || a.guardBreak || embrace)continue;
-    b.saluteAwarded=true;a.saluteFor=knockdownTiming.salute;a.vx=0;
+    delete b.v2.saluteFrom;
+    a.saluteFor=knockdownTiming.salute;a.vx=0;
     emitCombatFX('knockdownCelebrate',a,null,1);
   }
 }
@@ -3854,7 +3860,7 @@ function frame(now) {
   const quality=fx?.quality() ?? 'high';
   presentation?.tick(dt,phase,fighters,bench,winner,specials);
   fx?.tick(Math.min(.12,frameElapsed),frameElapsed);
-  fx?.observe(actors,phase,ground,{winner,moves:combat2.definitions,guarding:actors.map((actor,i)=>isDefending(actor,i===1 && online?.role==='guest' ? online.localKeys : keys)),
+  fx?.observe(actors,phase,ground,{winner,moves:combat2.definitions,infiniteLife:infiniteTrainingLife(),guarding:actors.map((actor,i)=>isDefending(actor,i===1 && online?.role==='guest' ? online.localKeys : keys)),
     sprite:a=>{const key=a.kind===0 && typeof pedroAnimation!=='undefined' && pedroAnimation.lastPose(a);
       if(key)return key;
       const frames=sprites[a.kind][a.action ? 'punch' : 'run'];return frames?.[Math.floor(now/74)%frames.length];}});
