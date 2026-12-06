@@ -4,7 +4,7 @@
 const championStyles = [
   ['Berranteiro', 'Passada firme e investidas que ganham espaço.', '#ffae54', '#fff0b6', 'dust', 122, 1.25, 1.12, 0, 1],
   ['Coração de morango', 'Passos curtos para encurtar a distância e agarrar.', '#ff69b0', '#ffc4df', 'heart', 114, .94, 1.08, 1, 0],
-  ['Rei do Grau', 'Arranque pesado e golpes que empurram.', '#c894ff', '#ffd961', 'coin', 130, 1.36, 1.20, 1, 0],
+  ['Rei do Grau', 'Arranque explosivo, giros e chutes aéreos.', '#c894ff', '#ffd961', 'coin', 130, 1.36, 1.20, 1, 0],
   ['Surfista prateado', 'Deslocamento liso e chutes em arco.', '#8decff', '#f2ffff', 'wave', 109, .92, 1.10, 0, -1],
   ['Socorro expresso', 'Passos regulares e socos diretos.', '#76efbe', '#e9fff3', 'cross', 108, 1.09, 1.05, -1, 0],
   ['Travesso', 'Passos ligeiros e ataques curtos de surpresa.', '#bcf467', '#e6ff9d', 'smoke', 80, 1.07, 1.06, -1, 0],
@@ -25,7 +25,7 @@ const championStyles = [
 const championCombatStyles = [
   ['Eco do Berrante','punch3',1.06,1.11,1.06,1.01],
   ['Granizado de Morango','kick2',1.14,1.18,1.10,1.15],
-  ['Corte de Giro','punch2',1.12,1.24,1.29,1.08],
+  ['Corte de Giro','punch2',1.22,1.36,1.39,1.28],
   ['Quebra da Onda','kick3',1.16,1.14,1.14,1.20],
   ['Resposta Imediata','punch1',1.13,1.16,1.11,1.11],
   ['Surpresa por Trás','kick1',1.19,1.24,1.17,1.17],
@@ -74,10 +74,10 @@ const pedroDirectional = {
   hook:{name:'Gancho de Recuo',stance:'back',move:'punch2',art:'uppercut',damage:10,push:164,reach:69,center:107},
   low:{name:'Soco na Base',stance:'crouch',move:'punch1',art:'low-punch',damage:6,push:88,reach:71,center:57,low:true},
   charge:{name:'Investida do Peão',command:['forward','forward','kick3'],move:'punch3',art:'shoulder',
-    damage:17,push:151,reach:93,center:100,start:12,recover:32,advance:500,upper:true,follow:true},
+    damage:17,push:151,reach:93,center:100,start:12,recover:32,advance:500,upper:true,follow:true,dashCancel:true},
   hornLift:{name:'Chifre de Touro',command:['crouch','forward','punch1'],move:'punch2',art:'uppercut',
     damage:12,push:92,reach:81,center:113,start:10,recover:20,launch:415,upper:true,follow:true},
-  rodeoKick:{name:'Coice de Boi',command:['punch1','back','kick3'],move:'kick3',art:'power-kick',
+  rodeoKick:{name:'Coice de Boi',command:['punch1','back','kick3'],opener:'punch1',standalone:true,move:'kick3',art:'power-kick',
     damage:20,push:335,reach:102,center:91,start:14,recover:30,bounce:true},
   stomp:{name:'Pisão da Boiada',command:['crouch','crouch','kick3'],move:'kick3',art:'stomp',
     damage:19,push:180,reach:84,center:24,start:16,recover:32,low:true},
@@ -85,6 +85,19 @@ const pedroDirectional = {
     damage:43,push:325,reach:135,center:64,low:true,launch:300,cost:100},
   ultimate:{name:'O Último Berrante',move:'kick3',art:'stomp',damage:57,push:395,reach:135,center:64,low:true,start:20,recover:35}
 };
+
+const maykimMoves = {
+  grauSpin:{name:'Giro do Grau',category:'combo',command:['punch3','forward','punch3'],opener:'punch3',
+    move:'kick2',art:'spin',damage:15,push:175,reach:110,center:143,start:9,recover:23,advance:575,upper:true,
+    landmarks:[18,-71,62,-102,148,-145,53,-71],gap:72,description:'Confirme o soco forte para encadear o chute giratório.'},
+  grauBicycle:{name:'Bicicleta Voadora',category:'directional',airInput:'kick3',
+    move:'kick3',art:'bicycle',damage:16,push:226,reach:113,center:103,airCenter:123,start:9,recover:19,advance:355,upper:true,
+    landmarks:[31,-56,57,-97,150,-136,69,-83],gap:92,times:[20,26],description:'Pule e use o chute forte no ar. A bicicleta avança e pode acertar um oponente em pé.'},
+  grauRush:{name:'Grau Relâmpago',category:'directional',command:['forward','forward','kick2'],dashCancel:true,
+    move:'kick2',art:'rush',damage:12,push:160,reach:100,center:137,start:7,recover:19,advance:670,upper:true,follow:true,
+    landmarks:[12,-67,71,-107,147,-144,53,-71],gap:156,description:'Acelere com dois toques para frente e pressione chute médio. Em acerto, o golpe abre continuação.'}
+};
+const championCommandMoves={0:pedroDirectional,2:maykimMoves};
 
 function paintChampionBurst(ctx, style, progress, size, face, count, slot = 0) {
   const primary = slot === 2 ? style.accent : style.color;

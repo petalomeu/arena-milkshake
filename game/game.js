@@ -1126,6 +1126,7 @@ function paintConfirmation(player) {
       loadSpecialHD(kind);
       loadBasicArt(kind);
       if(kind===0 && typeof pedroAnimation!=='undefined')pedroAnimation.warm();
+      if(kind===2 && typeof maykimAnimation!=='undefined')maykimAnimation.warm();
       championAnimations.warm(kind);
     }
   }
@@ -3312,7 +3313,7 @@ function fighter(a,pressed = keys,quality='high') {
   const cinema=a.v2?.cinematic;
   const shot=cinema?.type==='ultimate' && !(cinema.clash && cinema.age>=combat2.balance.ultimateImpact) ? cinema : null;
   const pilot=a.kind===0 && usesCombat2() && typeof pedroAnimation!=='undefined';
-  const move=pilot ? pedroAnimation.visualAttack(a) : a.v2?.attack;
+  const move=pilot ? pedroAnimation.visualAttack(a) : a.kind===2 ? a.v2?.contactPose ?? a.v2?.attack : a.v2?.attack;
   const modernPose=!shot && phase!=='end' && usesCombat2() && a.v2 && a.hp && !a.knockedFor && !a.saluteFor && !a.stun && !a.flash && !a.tumble && !a.frozen ? combat2.pose(a,move) : null;
   const guardStep=guard && phase==='fight' && pressed.has(a.keys[0])!==pressed.has(a.keys[1])
     ? Math.abs(Math.sin((last || 0)*.015))*2 : 0;
@@ -3476,8 +3477,10 @@ function fighter(a,pressed = keys,quality='high') {
   const signature=modernPose && move?.signature && move.age<=move.startup && !reduceMotion.matches
     ? championAnimations.sample(a.kind,'combo',move.age/move.startup) : null;
   const gesture=signature || ((visibleGesture || state==='idle' && personality?.type==='idle') && !reduceMotion.matches ? personality : null);
+  const grauFrame=a.kind===2 && !shot && !authored && !special && !hasCast && !a.charge &&
+    maykimAnimation.pick(a,state,move,modernPose,ground,reduceMotion.matches);
   const recoil=pilot ? 0 : fx?.hitReaction(a) ?? 0;
-  const combatPoseTransform=!pilot && !authored && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
+  const combatPoseTransform=!pilot && !grauFrame && !authored && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
   if(combatPoseTransform){
     ctx.save();
     ctx.translate(a.x,a.y);
@@ -3509,6 +3512,8 @@ function fighter(a,pressed = keys,quality='high') {
     else{
       ctx.save();ctx.translate(a.x,y);ctx.scale(a.face*.48,.48);ctx.drawImage(propPose,-256,-480);ctx.restore();
     }
+  }else if(grauFrame && maykimAnimation.draw(ctx,a,grauFrame)){
+    // Authored poses with a common ground pivot.
   }else if(!authored && championAnimations.drawCombat(ctx,a,state,modernPose)){
     // This sheet shares the original ground pivot and the active contact still uses the existing attack atlas.
   }else if(pedroFrame && pedroAnimation.draw(ctx,pedroFrame,a.x,pedroResult ? ground : a.y-guardStep,a.face)){

@@ -413,10 +413,11 @@ const arenaFX = (()=>{
       ctx.beginPath();ctx.ellipse(a.x,a.y+3,38+pace*8,7+pace*3,0,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
     const pedro=a.kind===0 && typeof pedroAnimation!=='undefined';
-    const attack=pedro ? pedroAnimation.visualAttack(a) : a.v2?.attack, data=definitions?.[attack?.name];
-    const landmarks=pedro && a.i<2 && pedroAnimation.motion(attack);
+    const attack=pedro ? pedroAnimation.visualAttack(a) : a.kind===2 ? a.v2?.contactPose ?? a.v2?.attack : a.v2?.attack;
+    const data=definitions?.[attack?.name];
+    const landmarks=a.i<2 && (pedro ? pedroAnimation.motion(attack) : a.kind===2 && maykimMoves[attack?.directional]?.landmarks);
     if(landmarks && data){limbTrace(ctx,a,attack,data,landmarks);return;}
-    if(pedro && a.i<2)tracks[a.i].id=null;
+    if((pedro || a.kind===2) && a.i<2)tracks[a.i].id=null;
     if(!data)return;
     const age=attack.age-attack.startup;
     if(age<-3 || age>data.active+Math.min(6,attack.recovery))return;
@@ -439,7 +440,7 @@ const arenaFX = (()=>{
     if(!a.hp || a.stun || a.v2?.cinematic || settings.quality==='low' || reduced.matches)return;
     const m=a.v2?.attack,d=m && definitions[m.name];
     let amount=0;
-    if(d?.level===3 && m.age<m.startup)amount=smooth((m.age/m.startup-.47)/.53);
+    if((d?.level===3 || a.kind===2 && maykimMoves[m?.directional]) && m.age<m.startup)amount=smooth((m.age/m.startup-.47)/.53);
     else if(a.charge>0)amount=.38;
     else if(!m && a.action>0 && a.specialsInProgress?.some(Boolean))amount=smooth(((a.actionDuration-a.action)/.28))*
       (1-smooth((a.actionDuration-a.action-.20)/.19));
@@ -478,10 +479,11 @@ const arenaFX = (()=>{
     Object.assign(s,{id:attack.id,name:attack.name,warp:a.warp,face:a.face,age,x:a.x,y:a.y});
     if(s.count<2 || age< -3 && data.level===1)return;
     const fade=1-smooth((age-data.active)/(end-data.active));
+    const grau=a.kind===2;
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     if(data.level>=3 && age<0 && settings.flashes){
       const tip=(s.count-1)*2,charge=(age-start)/(0-start);
-      ctx.globalAlpha=.42*charge;ctx.strokeStyle='#ffca75';ctx.lineWidth=.9;
+      ctx.globalAlpha=.42*charge;ctx.strokeStyle=grau?'#d5baff':'#ffca75';ctx.lineWidth=.9;
       ctx.beginPath();ctx.ellipse(points[tip],points[tip+1],6+charge*9,4+charge*5,-a.face*.32,0,Math.PI*2);ctx.stroke();
     }
     const spaced=budget<.7 || settings.quality==='medium' ? 2 : 1;
@@ -489,8 +491,8 @@ const arenaFX = (()=>{
       const index=j*2,alpha=j/s.count*fade*(age<0 ? .27 : .78);
       const next=Math.min(s.count-1,j+spaced-1)*2;
       ctx.beginPath();ctx.moveTo(points[index-2],points[index-1]);ctx.lineTo(points[next],points[next+1]);
-      ctx.globalAlpha=alpha*.58;ctx.strokeStyle='#e6902d';ctx.lineWidth=4+data.level*2;ctx.stroke();
-      ctx.globalAlpha=alpha;ctx.strokeStyle='#fff1bb';ctx.lineWidth=1+data.level*.65;ctx.stroke();
+      ctx.globalAlpha=alpha*.58;ctx.strokeStyle=grau?'#ad69ff':'#e6902d';ctx.lineWidth=4+data.level*2;ctx.stroke();
+      ctx.globalAlpha=alpha;ctx.strokeStyle=grau?'#f2deff':'#fff1bb';ctx.lineWidth=1+data.level*.65;ctx.stroke();
     }
     ctx.restore();
   }

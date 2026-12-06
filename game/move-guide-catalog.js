@@ -50,6 +50,11 @@ const moveGuideCatalog=(()=>{
       ...(kind===14 && i===1?{description:'Transformação temporária com impacto em volta do campeão.'}:{}),
       ...(kind===1 && i===0?{description:'Agarrão a curta distância. O adversário pode saltar para escapar.'}:{})
     }));
+    if(kind===2)for(const [id,move] of Object.entries(maykimMoves)){
+      moves.push({id,name:move.name,category:move.category,
+        steps:move.command?sequence(move.command):[hold('jump'),tap(move.airInput)],base:move.move,
+        direction:id,gap:move.gap,times:move.times,description:move.description});
+    }
     if(kind===0){
       for(const [id,combo] of Object.entries(pedroCombos)){
         moves.push({id,name:combo.name,category:'combo',steps:sequence(combo.command),description:'O primeiro soco precisa acertar.'});
@@ -90,7 +95,7 @@ const moveGuideCatalog=(()=>{
     return moves;
   }
   function technical(kind,move){
-    const unique=pedroDirectional[move.direction];
+    const unique=championCommandMoves[kind]?.[move.direction];
     const data=combat2.definitions[move.base];
     const result=[];
     if(move.cost!==undefined)result.push('Energia '+move.cost);

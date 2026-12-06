@@ -64,6 +64,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     failure=result='';seen=[];history=[];dirty=true;
     const passive=spec.setup==='passive';
     const defender=['guard','lowGuard','perfect','breaker'].includes(spec.setup);
+    if(kind===2)maykimAnimation.warm();
     picks[0]=kind;picks[1]=spec.setup==='airborneTarget' ? 2 : passive&&kind===0 ? 7 : passive&&kind===13 ? 9 : defender || kind===0 ? 4 : 13;
     if(picks[1]===kind)picks[1]=4;
     cpu.active=true;

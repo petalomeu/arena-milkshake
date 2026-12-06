@@ -53,6 +53,11 @@ const combat2 = (() => {
     2:{punch1:150,punch2:149,punch3:147,kick1:67,kick2:132,kick3:166},
     15:{punch1:132,punch2:132,punch3:126}
   };
+  const directionalMoves=Object.assign({},...Object.values(championCommandMoves));
+  const commandEntries=Object.fromEntries(Object.entries(championCommandMoves)
+    .map(([kind,moves])=>[kind,Object.entries(moves)]));
+  const airborneMoves=Object.fromEntries(Object.entries(commandEntries).map(([kind,moves])=>
+    [kind,Object.fromEntries(moves.filter(([,move])=>move.airInput).map(([id,move])=>[move.airInput,id]))]));
   const pedroStances=Object.fromEntries(Object.entries(pedroDirectional).filter(([,move])=>move.stance)
     .map(([id,move])=>[move.stance+':'+move.move,id]));
   const heldCodes = new Map();
@@ -99,6 +104,12 @@ const combat2 = (() => {
         for(const move of Object.values(pedroDirectional))if(move.command)element.textContent+=' · '+move.name+' '+move.command.map(action=>keys[action]).join(' → ');
         element.textContent+=' · Defesa + '+map[11]+' → '+map[12]+' O Último Berrante · Defesa + '+map[11]+' → '+map[5]+' Fúria';
       }else if(champion)element.textContent+=' · '+championCombatStyles[champion.kind].name+': '+map[10]+' → frente → '+map[5];
+      if(champion?.kind===2){
+        const labels={...Object.fromEntries(actions.map((action,i)=>[action,map[i]])),forward:'frente',back:'trás'};
+        for(const move of Object.values(maykimMoves)){
+          element.textContent+=' · '+move.name+' '+(move.command ? move.command.map(action=>labels[action]).join(' → ') : labels.jump+' + '+labels[move.airInput]+' no ar');
+        }
+      }
       element.textContent+=' · Defesa + '+map[2]+' durante combo: quebra (50 energia, 1×) · Defesa + '+map[5]+' para escapar do laço';
       return element;
     }));
@@ -142,7 +153,7 @@ const combat2 = (() => {
     if(!current?.hit || a.v2.chain>=balance.comboLimit)return false;
     const from=definitions[current.name];
     if(current.age>current.startup+from.active+balance.cancel[from.level-1])return false;
-    const step=pedroDirectional[current.directional];
+    const step=directionalMoves[current.directional];
     return step?.follow ? definitions[name].level<3 : !step && definitions[name].level===definitions[current.name].level+1;
   }
   function timings(a,name,chaining=false,repeated=false){
@@ -162,7 +173,7 @@ const combat2 = (() => {
     const last=a.v2.repetition;
     const repeated=last?.name===name && last.count>=2;
     if(!last || last.name===name)a.v2.repetition={name,count:last ? last.count+1 : 1,ticks:60};
-    const timing=timings(a,name,chaining,repeated),unique=pedroDirectional[directional];
+    const timing=timings(a,name,chaining,repeated),unique=directionalMoves[directional];
     const windup=unique?.start ?? (pedro ? Math.min(timing.startup,pedro.part===0 ? 8 : 12) : timing.startup);
     const recovery=unique?.recover ?? timing.recovery;
     if(!chaining && !(a.v2.chainClock && b.v2?.juggle && b.stun)){a.v2.chain=0;a.v2.chainClock=0;}
@@ -174,10 +185,11 @@ const combat2 = (() => {
     a.v2.dashCombo=0;
     a.face=Math.sign(b.x-a.x)||a.face;
     if(a.kind===9)a.orsiStood=true;
-    a.label=directional ? pedroDirectional[directional].name.toUpperCase() : pedro ? pedroCombos[pedro.id].name.toUpperCase() : signature ? championCombatStyles[a.kind].name.toUpperCase() : move.label;
+    a.label=directional ? directionalMoves[directional].name.toUpperCase() : pedro ? pedroCombos[pedro.id].name.toUpperCase() : signature ? championCombatStyles[a.kind].name.toUpperCase() : move.label;
     a.action=a.actionDuration=(windup+move.active+recovery)*tick;
     const power=['light','mid','heavy'][move.level-1];
     combatCue((name.startsWith('punch') ? 'punch_' : 'kick_')+power);
+    if(maykimMoves[directional])combatCue(directional==='grauRush'?'wind_forward':'energy_charge');
     if(move.level>=2)combatCue('effort_'+(a.kind===7 ? 'female' : a.kind===2 || a.kind===14 || a.kind===9 && a.ascended ? 'deep' : 'male'));
   }
   function pedroCommand(a,b,action){
@@ -195,9 +207,9 @@ const combat2 = (() => {
     move.pedroPrefix=entry ? {id:entry[0],until:hostTick+20} : null;
     return Boolean(entry && definitions[action]);
   }
-  function pedroStep(attack){
+  function attackStep(attack){
     if(attack?.pedro)return pedroCombos[attack.pedro.id].hits[attack.pedro.part];
-    return pedroDirectional[attack?.directional];
+    return directionalMoves[attack?.directional];
   }
   function pedroDirection(a,b,name,pressed=keys,crouching=a.v2.crouch){
     if(a.kind!==0 || a.y!==ground || a.vy<0)return null;
@@ -255,7 +267,9 @@ const combat2 = (() => {
       return;
     }
     if(a.action>.12 || a.recovery>0 || defending(a))return;
-    begin(a,b,name,a.y<ground || a.vy<0,false,inputSeq,false,null,pedroDirection(a,b,name));
+    const air=a.y<ground || a.vy<0;
+    const direction=air ? airborneMoves[a.kind]?.[name] : pedroDirection(a,b,name);
+    begin(a,b,directionalMoves[direction]?.move ?? name,air,false,inputSeq,false,null,direction);
   }
   function moveFromStance(a,name,crouching){
     return name==='kick3' && crouching && a.y===ground ? 'sweep' : name;
@@ -339,25 +353,26 @@ const combat2 = (() => {
     return true;
   }
   function uniqueCommand(a,b,action,at){
-    if(a.kind!==0 && !debugEnabled)return false;
+    const registry=commandEntries[a.kind];
+    if(!registry && !debugEnabled)return false;
     const v=a.v2,history=v.commands ??= [];
     const front=(Math.sign(b.x-a.x)||a.face)>0 ? 'right' : 'left';
     const token=action==='left' || action==='right' ? action===front ? 'forward' : 'back' : action;
     history.push({token,at});if(history.length>3)history.shift();
-    if(a.kind!==0 || history.length<3 || a.y!==ground || cannotAct(a) || embrace || a.charge || v.escape || a.nap)return false;
+    if(!registry || history.length<3 || a.y!==ground || cannotAct(a) || embrace || a.charge || v.escape || a.nap)return false;
     const [first,middle,last]=history;
     if(first.at>=middle.at || middle.at>=last.at || last.at-first.at>balance.commandSpan ||
       middle.at-first.at>balance.commandGap || last.at-middle.at>balance.commandGap)return false;
-    const match=Object.keys(pedroDirectional).find(id=>pedroDirectional[id].command?.every((key,i)=>key===history[i].token));
-    if(!match)return false;
-    const running=v.attack;
+    const matched=registry.find(([,move])=>move.command?.every((key,i)=>key===history[i].token));
+    if(!matched)return false;
+    const [match,move]=matched,running=v.attack;
+    const {opener,standalone}=move;
     if(running){
-      if(match!=='rodeoKick' || running.name!=='punch1' || running.used && !running.hit ||
-         running.age>running.startup+definitions.punch1.active+balance.buffer)return false;
+      if(!opener || running.name!==opener || (!standalone && running.directional) || running.used && !running.hit ||
+         running.age>running.startup+definitions[opener].active+balance.buffer)return false;
       running.uniqueFollow=match;
     }else{
-      if(a.action>.12 || a.recovery || holdsGuard(a) || v.dash && match!=='charge')return false;
-      const move=pedroDirectional[match];
+      if((opener && !standalone) || a.action>.12 || a.recovery || holdsGuard(a) || v.dash && !move.dashCancel)return false;
       if(move.cost && a.guardEnergy<move.cost)return false;
       if(move.cost){a.guardEnergy-=move.cost;a.guardDelay=1;}
       v.dash=0;begin(a,b,move.move,false,false,online?.handlingInput || 0,false,null,match);
@@ -502,7 +517,7 @@ const combat2 = (() => {
       a.x+=v.direction*p.dash*(v.direction===a.face ? 1 : .88)*dt;
       return;
     }
-    const advance=pedroDirectional[v.attack?.directional]?.advance;
+    const advance=directionalMoves[v.attack?.directional]?.advance;
     if((v.attack?.signature || advance) && !v.attack.used && v.attack.age<v.attack.startup+definitions[v.attack.name].active){
       const gap=(b.x-a.x)*a.face;
       const stride=Math.min((advance || p.dash*1.26)*(a.kind===0 && v.furyActive ? 1.12 : 1),Math.max(0,gap-62)/dt)*(a.slow>0 ? .60 : 1);
@@ -527,7 +542,10 @@ const combat2 = (() => {
     if(!online && cpu.active && a.i===1 && pressed.has(a.keys[2]) && a.y===ground && a.vy===0)jumpNow(a);
   }
   function afterMomentum(a,wasAirborne){
-    if(wasAirborne && a.y===ground){a.v2.jumps=0;a.v2.airCut=false;}
+    if(wasAirborne && a.y===ground){
+      a.v2.jumps=0;a.v2.airCut=false;
+      if(a.kind===2)a.v2.grauLand=6;
+    }
     if(a.y<104){a.y=104;a.vy=Math.max(0,a.vy);}
     if(a.y>=ground && a.vy===0)a.v2.jumps=0;
   }
@@ -558,12 +576,12 @@ const combat2 = (() => {
     }
     if(!attack || attack.age<attack.startup || attack.age>=attack.startup+definitions[attack.name].active)return null;
     const data=definitions[attack.name];
-    const step=pedroStep(attack),peak=attack.age===attack.startup+1;
+    const step=attackStep(attack),peak=attack.age===attack.startup+1;
     const reach=step ? step.reach*(peak ? 1 : .86) : data.reach;
     const extent=Math.round(reach*p.range*(a.baby>0 ? .78 : 1)*(a.kind===13 && attack.name==='kick2' ? 1.07 : 1));
     const offset=12;
     const poseHeight=step?.center ?? activePoseHeight[a.kind]?.[attack.name] ?? data.center;
-    const aerialHeight=a.kind===pupinhoJr ? 93 : data.center-38;
+    const aerialHeight=step?.airCenter ?? (a.kind===pupinhoJr ? 93 : data.center-38);
     const center=(attack.air ? aerialHeight : poseHeight)*scale;
     return {x:a.face>0 ? a.x+offset : a.x-offset-extent,y:a.y-center-data.height/2,w:extent,h:data.height};
   }
@@ -612,7 +630,7 @@ const combat2 = (() => {
     }
   }
   function strikeLevel(attack){
-    const step=pedroStep(attack);
+    const step=attackStep(attack);
     return step?.upper || !step?.low && attack.name.startsWith('punch') ? 'upper' : 'low';
   }
   function canBlock(b,level){
@@ -709,7 +727,7 @@ const combat2 = (() => {
       const v=actor.v2,attack=v.attack,target=fighters[1-actor.i];
       if(!attack)continue;
       if(cannotAct(actor) || actor.nap || actor.charge || embrace){interrupt(actor);continue;}
-      const area=box(actor,'hit'),step=pedroStep(attack);
+      const area=box(actor,'hit'),step=attackStep(attack);
       const point=!attack.used && area && impactPoint(area,target,actor.face);
       if(point && target.hp && !target.knockedFor && !target.v2.escape && !target.v2.juggle?.protected &&
           (!step?.grab || target.y===ground) &&
@@ -742,7 +760,7 @@ const combat2 = (() => {
       const wasHit=target.hp;
       const p=profile(actor);
       const force=p.force*(actor.ascended ? 1.28 : actor.baby>0 ? 1.13 : 1)*(actor.kind===14 && attack.name==='punch3' ? 1.12 : 1);
-      const step=pedroStep(attack);
+      const step=attackStep(attack);
       if(step?.grab){
         beginGrab(actor,target);return;
       }
@@ -793,7 +811,7 @@ const combat2 = (() => {
       }
       if(attack.age>=attack.startup+data.active && continuePedro(actor,fighters[1-actor.i],attack))continue;
       if(attack.uniqueFollow && attack.hit && attack.age>=attack.startup+data.active){
-        begin(actor,fighters[1-actor.i],pedroDirectional[attack.uniqueFollow].move,false,false,attack.inputSeq,true,null,attack.uniqueFollow);
+        begin(actor,fighters[1-actor.i],directionalMoves[attack.uniqueFollow].move,false,false,attack.inputSeq,true,null,attack.uniqueFollow);
         continue;
       }
       if(signatureOpener(attack) && attack.age>=attack.startup+data.active &&
@@ -817,6 +835,7 @@ const combat2 = (() => {
       const s=a.v2;
       if(s.juggle && a.y===ground && !a.stun && !a.tumble && a.vy>=0)s.juggle=null;
       if(s.furyActive>0)s.furyActive--;
+      if(s.grauLand>0)s.grauLand--;
       if(s.fury>0 && hostTick-(s.furyLast ?? 0)>=balance.furyDelay)s.fury=Math.max(0,s.fury-balance.furyDecay*tick);
       if(s.repetition && --s.repetition.ticks<=0)s.repetition=null;
       for(const key of ['dash','dashWait','dashCombo','block','chainClock','escapeWait','energyNotice'])s[key]=Math.max(0,s[key]-1);
