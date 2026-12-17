@@ -35,7 +35,7 @@ Maykim se transforma automaticamente quando a barra de Fúria chega a 100%. Se e
 | Rolo Compressor | Frente, frente, W ou G | Avança em forma de bola e empurra o oponente. |
 | Terremoto de Pelúcia | ↓, frente, D | Pequeno salto e queda sentada com impacto nos dois lados. |
 | Tranco de Pelúcia | Q, W, E | A Patada abre a sequência de Barrigada e Bengalada quando acerta. |
-| O Despertar do Ursão | ↓, frente, frente, E ou defesa + F + G | Cena de salto e impacto com a bengala. A forma termina após a cena. |
+| O Despertar do Ursão | ↓, frente, frente, E ou segure defesa e aperte F + G | Cena de salto e impacto com a bengala. A sequência aceita até 1 segundo no total e até 0,4 segundo entre os toques. Um comando concluído nos últimos instantes da entrada ou da recuperação fica na fila por até 14 frames. A forma termina após a cena. |
 
 Frente é sempre a direção do oponente. Com 100 de energia, a forma humana ainda pode usar o Grau Supremo em defesa + F + G. A transformação é decidida pelo anfitrião nas partidas online. Em duplas, o tempo continua diminuindo quando Maykim vai para a reserva.
 
@@ -65,6 +65,8 @@ A ferramenta ImageGen integrada criou os novos atlas usando `2-hd-guard.webp` pa
 
 ## Validação
 
+- As 46 demonstrações das duas formas passaram no Chrome. As 38 com contato exibiram pelo menos três quadros distintos. O Grau Supremo exibiu sete quadros e O Despertar do Ursão exibiu seis, com a pancada da bengala no mesmo quadro do impacto. A Chave de Pista passou a exibir captura, tração, projeção e recuperação.
+- O Despertar saiu com toques espaçados de 200 ms, dos dois lados da arena, pela rota do controle e com o atalho de defesa. O teste também confirmou a fila no fim da transformação e na recuperação da Patada, a sequência fora do alcance e a rejeição de direções erradas ou atrasadas. Uma sala Chrome e Edge confirmou o dano, o retorno à forma humana e o choque contra Pedro.
 - As 13 entradas do Ursão foram exercitadas no guia. Tranco de Pelúcia confirmou três impactos. Pelúcia Blindada reduziu um dano de referência de 11 para 8,8 e carregou Fúria. A forma encerrou após 1200 passos fixos. Em duplas, uma troca de cinco segundos devolveu 10 dos 15 segundos restantes ao titular. O encontro entre O Despertar do Ursão e O Último Berrante acertou os dois campeões.
 - Em sala local com Chrome e Edge, o convidado ativou a transformação e O Despertar do Ursão. Os dois lados desenharam o novo atlas, concordaram com 33,55 pontos de dano e voltaram à forma humana no fim da cena.
 - O Chrome confirmou a paridade das 33 entradas em cada categoria do guia e executou 16 demonstrações, incluindo os combos próprios, os dois especiais e o Grau Supremo. Conferi a transparência dos dois atlas e a escolha das poses de arrancada, recuo, freada e lançador.

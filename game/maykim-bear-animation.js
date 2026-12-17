@@ -13,7 +13,7 @@ const maykimBearAnimation=(()=>{
     power:[[248,506],[220,506],[249,425],[246,483],[247,483],[246,492]]
   };
   const poses={
-    paw:[['ground',1],['strike',0],['ground',1]],
+    paw:[['ground',1],['strike',0],['ground',0]],
     spin:[['ground',5],['strike',1],['ground',2]],
     cane:[['react',5],['strike',2],['ground',1]],
     stomp:[['ground',2],['strike',3],['air',5]],

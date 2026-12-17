@@ -7,7 +7,7 @@ const combat2 = (() => {
     hitstop:Object.freeze([0,2,4,5,6]),comboLimit:6,comboScale:Object.freeze([1,.88,.76,.64,.52,.45]),cancel:Object.freeze([6,8,11]),
     perfectGuard:4,breakerCost:50,counterStun:4,maxLaunches:1,maxBounces:1,
     furyMax:100,furyDuration:480,furyDelay:180,furyDecay:8,furyDamage:1.10,
-    ultimateCost:100,ultimateTime:228,ultimateHorn:61,ultimateImpact:180,ultimateClash:9,onlineClash:18});
+    ultimateCost:100,ultimateTime:228,ultimateHorn:61,ultimateImpact:180,ultimateClash:9,onlineClash:18,grabContact:24});
   const maxHP=balance.lifeLayer*balance.layers;
   const bodyPadding=[4,6,7,5,4,3,6,4,5,8,5,3,6,4,6,3];
   const debugEnabled=typeof location!=='undefined' && ['localhost','127.0.0.1','::1'].includes(location.hostname) && new URLSearchParams(location.search).has('boxes');
@@ -125,7 +125,7 @@ const combat2 = (() => {
           element.textContent+=' · '+move.name+' '+command;
         }
       }
-      if(champion?.kind===2)element.textContent+=' · Ursão Supremo automático com '+balance.furyMax+'% de Fúria · '+map[11]+' Bengalada Suprema · '+map[12]+' Rolo Compressor · '+map[3]+' → frente → '+map[10]+' Terremoto de Pelúcia · '+map[3]+' → frente → frente → '+map[7]+' O Despertar do Ursão';
+      if(champion?.kind===2)element.textContent+=' · Ursão Supremo automático com '+balance.furyMax+'% de Fúria · '+map[11]+' Bengalada Suprema · '+map[12]+' Rolo Compressor · '+map[3]+' → frente → '+map[10]+' Terremoto de Pelúcia · '+map[3]+' → frente → frente → '+map[7]+' ou defesa + '+map[11]+' + '+map[12]+' O Despertar do Ursão';
       else element.textContent+=' · Fúria automática com a barra cheia';
       element.textContent+=' · Defesa + '+map[2]+' durante combo: quebra (50 energia, 1×) · Defesa + '+map[5]+' para escapar do laço';
       return element;
@@ -145,6 +145,12 @@ const combat2 = (() => {
       if(stopFrames>0){setStop(stopFrames-1);continue;}
       if(sequence){advanceSequence();continue;}
       for(const event of pending.splice(0))input(...event);
+      if(!sequence)for(const a of fighters){
+        const request=a.v2.pendingBearUltra;
+        if(!request)continue;
+        if(hostTick>request.until || !bearMode(a) || !a.hp)a.v2.pendingBearUltra=null;
+        else startBearUltimate(a,fighters[1-a.i],request.inputSeq);
+      }
       if(sequence)advanceSequence();else step(tick);
     }
   }
@@ -364,15 +370,35 @@ const combat2 = (() => {
     movementWind(a,direction,'escape');
     return true;
   }
+  function startBearUltimate(a,b,inputSeq){
+    const v=a.v2;
+    if(!bearMode(a) || a.y!==ground || cannotAct(a) || v.attack || a.action>tick/2 || a.recovery>tick/2 || v.escape || a.charge || a.nap || embrace)return false;
+    v.pendingBearUltra=null;v.dash=0;
+    begin(a,b,bearMoves.bearUltra.move,false,false,inputSeq,false,null,'bearUltra');
+    beginUltimate(a);
+    return true;
+  }
+  function requestBearUltimate(a,b){
+    const v=a.v2,inputSeq=online?.handlingInput || 0,{inputBuffer}=bearMoves.bearUltra;
+    if(startBearUltimate(a,b,inputSeq) || sequence)return true;
+    const running=v.attack;
+    const remaining=running ? running.startup+definitions[running.name].active+running.recovery-running.age : 0;
+    const finishing=remaining>0 && remaining<=inputBuffer && running.age>=running.startup+definitions[running.name].active;
+    if(a.y===ground && a.hp && (v.bearIntro>0 && v.bearIntro<inputBuffer ||
+        !cannotAct(a) && (finishing || a.recovery>0 && a.recovery<inputBuffer*tick)))
+      v.pendingBearUltra={inputSeq,until:hostTick+inputBuffer};
+    return true;
+  }
   function ultimateCommand(a,b,action,at=commandTick){
     const bear=bearMode(a),id=bear ? 'bearUltra' : championUltimates[a.kind],move=directionalMoves[id];
     if(!move || a.y!==ground || !holdsGuard(a))return false;
     const previous=a.v2.supremeKey;
     a.v2.supremeKey={action,tick:at};
-    if(!previous || previous.action===action || at-previous.tick>12)return true;
+    if(!previous || previous.action===action || at-previous.tick>(bear ? move.chordGap : 12))return true;
     a.v2.supremeKey=null;
-    if(!bear && a.guardEnergy<balance.ultimateCost || a.v2.attack || a.action || a.recovery || a.v2.dash || a.v2.escape || a.charge || a.nap || embrace || cannotAct(a))return true;
-    if(!bear){a.guardEnergy-=balance.ultimateCost;a.guardDelay=1;}
+    if(bear){a.v2.commands=[];return requestBearUltimate(a,b);}
+    if(a.guardEnergy<balance.ultimateCost || a.v2.attack || a.action || a.recovery || a.v2.dash || a.v2.escape || a.charge || a.nap || embrace || cannotAct(a))return true;
+    a.guardEnergy-=balance.ultimateCost;a.guardDelay=1;
     begin(a,b,move.move,false,false,online?.handlingInput || 0,false,null,id);
     beginUltimate(a);
     return true;
@@ -384,17 +410,19 @@ const combat2 = (() => {
     const front=(Math.sign(b.x-a.x)||a.face)>0 ? 'right' : 'left';
     const token=action==='left' || action==='right' ? action===front ? 'forward' : 'back' : action;
     history.push({token,at});if(history.length>(bear?4:3))history.shift();
-    if(!registry || history.length<3 || a.y!==ground || cannotAct(a) || embrace || a.charge || v.escape || a.nap)return false;
+    if(!registry || history.length<3)return false;
     const matched=registry.find(([id,move])=>{
       if(!move.command || move.command.length>history.length || clash && id!=='bearUltra')return false;
       const offset=history.length-move.command.length;
-      return history.at(-1).at-history[offset].at<=balance.commandSpan && move.command.every((key,i)=>{
-        const item=history[offset+i],previous=history[offset+i-1];
-        return key===item.token && (!i || item.at>previous.at && item.at-previous.at<=balance.commandGap);
+      return history.at(-1).at-history[offset].at<=(move.commandSpan ?? balance.commandSpan) && move.command.every((key,i)=>{
+        const item=history[offset+i],gap=i ? item.at-history[offset+i-1].at : 0;
+        return key===item.token && (!i || gap>=(id==='bearUltra' ? 0 : 1) && gap<=(move.commandGap ?? balance.commandGap));
       });
     });
     if(!matched)return false;
     const [match,move]=matched,running=v.attack;
+    if(match==='bearUltra'){history.length=0;return requestBearUltimate(a,b);}
+    if(a.y!==ground || cannotAct(a) || embrace || a.charge || v.escape || a.nap)return false;
     const {opener,standalone}=move;
     if(running){
       if(!opener || running.name!==opener || (!standalone && running.directional) || running.used && !running.hit ||
@@ -405,7 +433,6 @@ const combat2 = (() => {
       if(move.cost && a.guardEnergy<move.cost)return false;
       if(move.cost){a.guardEnergy-=move.cost;a.guardDelay=1;}
       v.dash=0;begin(a,b,move.move,false,false,online?.handlingInput || 0,false,null,match);
-      if(match==='bearUltra')beginUltimate(a);
     }
     history.length=0;return true;
   }
@@ -772,7 +799,7 @@ const combat2 = (() => {
     if(sequence.type==='ultimate'){advanceUltimate(sequence);return;}
     const s=sequence,a=fighters[s.player],b=fighters[s.target],move=directionalMoves[s.move];
     const age=++s.age;a.v2.cinematic.age=age;
-    const contact=24;
+    const contact=balance.grabContact;
     if(age<contact){
       const turn=Math.sin(Math.PI*age/contact);
       b.x=Math.max(55,Math.min(905,s.targetX-a.face*turn*32));b.y=ground-turn*38;
@@ -895,7 +922,7 @@ const combat2 = (() => {
     }
   }
   function interrupt(a){
-    a.v2.attack=null;a.v2.buffer=null;a.v2.dash=0;a.v2.dashCombo=0;a.v2.move=0;a.action=0;
+    a.v2.attack=null;a.v2.buffer=null;a.v2.pendingBearUltra=null;a.v2.dash=0;a.v2.dashCombo=0;a.v2.move=0;a.action=0;
   }
   function timers(){
     hostTick++;

@@ -128,7 +128,7 @@ const moveGuideCatalog=(()=>{
             bearSlam:'Bate a bengala no chão e derruba em volta. Também sai com Especial 1.',
             bearRoll:'Enrola a pelúcia, avança e empurra o adversário. Também sai com Especial 2.',
             bearQuake:'Salta e cai sentado, atingindo oponentes no chão dos dois lados.',
-            bearUltra:'Finca a bengala, salta e atinge em área. Encerra a transformação após a cena.'
+            bearUltra:'Finca a bengala, salta e atinge em área. Você também pode segurar a defesa e apertar os dois especiais juntos. A transformação termina após a cena.'
           }[id]});
       }
       const combo=bearCombos.bearChain;

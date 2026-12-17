@@ -151,7 +151,8 @@ const bearMoves={
   bearQuake:{name:'Terremoto de Pelúcia',move:'kick3',art:'quake',command:['crouch','forward','kick3'],damage:25,push:254,
     reach:148,center:30,start:25,recover:34,radial:148,hop:224,low:true,knockdown:true,gap:110},
   bearUltra:{name:'O Despertar do Ursão',move:'kick3',art:'ultra',command:['crouch','forward','forward','punch3'],damage:61,
-    push:390,reach:168,center:32,start:20,recover:36,radial:168,low:true,dashCancel:true,knockup:310,gap:116}
+    push:390,reach:168,center:32,start:20,recover:36,radial:168,low:true,knockup:310,gap:116,
+    commandGap:24,commandSpan:60,chordGap:18,inputBuffer:14}
 };
 const bearCombos={
   bearChain:{name:'Tranco de Pelúcia',command:['punch1','punch2','punch3'],gap:108,hits:[

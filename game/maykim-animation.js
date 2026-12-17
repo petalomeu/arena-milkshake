@@ -45,6 +45,14 @@ const maykimAnimation=(()=>{
     return maykimMoves[attack?.directional]?.landmarks ?? limbPaths[attackArt(attack)];
   }
   function pick(a,state,attack,pose,floor,reduced){
+    const shot=a.v2?.cinematic;
+    if(shot?.type==='grab'){
+      const contact=combat2.balance.grabContact;
+      if(shot.age<8)return ['finish',2];
+      if(shot.age<contact-4)return ['finish',3];
+      if(shot.age<contact+4)return ['footwork',5];
+      return ['finish',5];
+    }
     if(attack && pose){
       const art=attackArt(attack);
       if(art==='bicycle')return ['techniques',3+pose.index];
@@ -52,7 +60,7 @@ const maykimAnimation=(()=>{
       if(art==='rush')return pose.index===0 ? ['footwork',0] : ['techniques',pose.index];
       if(art==='sweep')return ['finish',[3,0,5][pose.index]];
       if(art==='knee')return ['finish',[3,1,5][pose.index]];
-      if(art==='grab')return ['finish',pose.index===0?3:2];
+      if(art==='grab')return ['finish',[3,2,5][pose.index]];
       if(art==='hook')return ['footwork',[3,4,2][pose.index]];
       if(art==='lift')return ['footwork',[3,5,0][pose.index]];
       return null;
