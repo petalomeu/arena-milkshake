@@ -156,11 +156,11 @@ const arenaFX = (()=>{
     const p=characterFXProfiles[e.kind],s=presets[settings.quality];
     const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='punish' || e.type==='finish';
     if(e.type==='bearShift' || e.type==='bearGround' || e.bear && e.type==='ultimateImpact'){
-      burst(e,'dust',Math.ceil(s.burst*.75),1.12);
+      burst(e,'dust',Math.ceil(s.burst*.75),e.intensity>=4?1.28:1.12);
       burst(e,e.type==='bearShift'?'smoke':'quake',s.burst,1.04);
       ring(e,true);
       if(e.type!=='bearShift'){
-        screen={...e,power:e.type==='ultimateImpact'?4.8:2.7,at:clock};
+        screen={...e,power:e.type==='ultimateImpact'?4.8:e.intensity>=4?3.5:2.7,at:clock};
         impactAudio?.(e);
       }
       return true;
@@ -272,7 +272,7 @@ const arenaFX = (()=>{
     emit(event);
     if(stage===1 && attack.signature)emit({...event,type:'combo'});
     if(stage===1 && attack.directional==='stomp')emit({...event,type:'land',y:a.y,intensity:4});
-    if(stage===1 && (bearMoves[attack.directional]?.radial || attack.directional==='bearStomp')){
+    if(stage===1 && ['bearQuake','bearStomp'].includes(attack.directional)){
       const ground=actorEvent('bearGround',a,a.x+a.face*(attack.directional==='bearQuake'?0:57),a.y,3);
       emit(ground);combatCue('ground_impact');
     }

@@ -3,7 +3,7 @@
 // Name, combat identity, primary/accent colors, effect shape, stride timing and impact weight.
 const championStyles = [
   ['Berranteiro', 'Passada firme e investidas que ganham espaço.', '#ffae54', '#fff0b6', 'dust', 122, 1.25, 1.12, 0, 1],
-  ['Coração de morango', 'Passos curtos para encurtar a distância e agarrar.', '#ff69b0', '#ffc4df', 'heart', 114, .94, 1.08, 1, 0],
+  ['Mestre da Cremozidade', 'Controla distâncias com o canudo, a espuma e os projéteis de morango.', '#ff69b0', '#ffc4df', 'heart', 114, .94, 1.08, 1, 0],
   ['Rei do Grau', 'Arranque explosivo, giros e chutes aéreos.', '#c894ff', '#ffd961', 'coin', 130, 1.36, 1.20, 1, 0],
   ['Surfista prateado', 'Deslocamento liso e chutes em arco.', '#8decff', '#f2ffff', 'wave', 109, .92, 1.10, 0, -1],
   ['Socorro expresso', 'Passos regulares e socos diretos.', '#76efbe', '#e9fff3', 'cross', 108, 1.09, 1.05, -1, 0],
@@ -86,18 +86,32 @@ const pedroDirectional = {
   ultimate:{name:'O Último Berrante',move:'kick3',art:'stomp',damage:57,push:395,reach:135,center:64,low:true,start:20,recover:35}
 };
 
+const milkBasics={
+  punch1:{name:'Canudada',art:'straw',reach:68,center:112},
+  punch2:{name:'Copada',art:'cup',reach:81,center:109},
+  punch3:{name:'Chicote Cremoso',art:'whip',reach:96,center:112},
+  kick1:{name:'Sapateado',art:'stamp',reach:66,center:30},
+  kick2:{name:'Chute de Colher',art:'spoon',reach:96,center:87},
+  kick3:{name:'Estouro de Espuma',art:'foam',reach:96,center:48}
+};
 const milkMoves={
   milkClinch:{name:'Pegada Fria',stance:'forward',move:'punch3',art:'clinch',grab:true,damage:14,push:218,reach:64,center:102,start:10,recover:26,gap:66},
-  milkKnee:{name:'Joelho do Balcão',stance:'forward',move:'kick2',art:'knee',damage:10,push:112,reach:82,center:94,start:9,recover:19,upper:true},
-  milkPalm:{name:'Mão de Gelo',stance:'back',move:'punch2',art:'palm',damage:10,push:145,reach:88,center:110,start:8,recover:18},
-  milkLow:{name:'Palma Rasteira',stance:'crouch',move:'punch1',art:'lowPalm',damage:6,push:80,reach:82,center:55,start:6,recover:15,low:true},
-  milkToe:{name:'Chute na Base',stance:'crouch',move:'kick1',art:'sweep',damage:7,push:85,reach:86,center:24,start:7,recover:15,low:true},
-  milkSlide:{name:'Passo do Freezer',command:['forward','forward','kick3'],move:'kick2',art:'sweep',dashCancel:true,follow:true,
-    damage:13,push:98,reach:104,center:25,start:10,recover:22,advance:610,low:true,gap:143},
-  milkLift:{name:'Colher Ascendente',command:['crouch','forward','punch1'],move:'punch2',art:'lift',follow:true,jumpCancel:true,
-    damage:11,push:78,reach:88,center:112,start:10,recover:20,launch:385,upper:true,gap:68},
-  milkReturn:{name:'Troco de Chantili',command:['punch1','back','kick3'],opener:'punch1',standalone:true,move:'kick3',art:'sweep',
-    damage:16,push:195,reach:110,center:28,start:12,recover:24,advance:310,low:true,gap:72},
+  milkStraw:{name:'Canudo Elástico',stance:'forward',move:'punch1',art:'straw',damage:8,push:94,reach:142,center:112,start:9,recover:20,gap:120,
+    description:'Estende o canudo em linha reta para controlar a meia distância.'},
+  milkParry:{name:'Redemoinho de Canudo',stance:'back',move:'punch1',art:'whip',damage:6,push:73,reach:83,center:105,start:6,recover:20,gap:153,times:[25,32],
+    description:'Gira o canudo. Durante três quadros ativos, devolve um projétil em contato com o arco.'},
+  milkLid:{name:'Tampa Voadora',command:['crouch','forward','punch3'],move:'punch3',art:'cup',projectile:'lid',damage:12,push:108,start:12,recover:24,gap:180,
+    description:'Lança a tampa em linha reta na altura do tronco. Pode ser defendida em pé.'},
+  milkBubble:{name:'Bolha Saltitante',command:['forward','forward','punch2'],move:'punch2',art:'push',projectile:'bubble',dashCancel:true,damage:11,push:135,start:13,recover:26,gap:156,
+    description:'Solta uma bolha baixa que quica pelo chão e pressiona o avanço adversário.'},
+  milkSlide:{name:'Escorregão Malandro',command:['forward','forward','kick3'],move:'kick2',art:'sweep',dashCancel:true,follow:true,
+    damage:10,push:80,reach:92,center:24,start:9,recover:21,low:true,gap:103,
+    description:'Desliza por baixo do adversário na arrancada. A janela da passagem termina na recuperação.'},
+  milkLift:{name:'Fonte de Morango',command:['crouch','forward','punch1'],move:'punch2',art:'lift',follow:true,jumpCancel:true,
+    damage:11,push:78,reach:91,center:88,start:10,recover:20,launch:385,upper:true,gap:68,
+    description:'Ergue uma coluna de milkshake e lança o adversário. Aceita continuação aérea.'},
+  milkRain:{name:'Chuva Cremosa',airInput:'kick2',airCrouch:true,move:'kick2',art:'foam',projectile:'rain',damage:9,push:73,start:7,recover:19,gap:103,times:[20,25,28],
+    description:'Durante o salto, espalha gotas que descem em direção ao chão.'},
   milkGranita:{name:'Onda de Granita',command:['crouch','back','kick3'],move:'kick3',art:'sweep',cost:100,
     damage:39,push:280,reach:132,center:30,start:18,recover:33,launch:275,low:true,gap:106},
   milkUltimate:{name:'Nevasca de Morango',move:'punch3',art:'ultimate',damage:55,push:315,reach:150,center:88,radial:149,
@@ -177,7 +191,7 @@ const bearMoves={
   bearBelly:{name:'Barrigada',move:'kick2',art:'belly',damage:12,push:187,reach:91,center:86,start:11,recover:23,advance:330,upper:true},
   bearSweep:{name:'Rasteira do Ursão',move:'kick3',art:'sweep',damage:14,push:201,reach:114,center:27,start:14,recover:25,low:true},
   bearSlam:{name:'Bengalada Suprema',move:'punch3',art:'slam',command:['crouch','forward','punch3'],damage:24,push:278,
-    reach:130,center:29,start:19,recover:29,low:true,radial:130,knockdown:true,gap:108},
+    reach:130,center:29,start:19,recover:29,low:true,radial:63,impactOffset:106,knockdown:true,gap:108},
   bearRoll:{name:'Rolo Compressor',move:'kick2',art:'roll',command:['forward','forward','punch2'],damage:19,push:255,
     reach:112,center:61,start:11,recover:24,advance:690,dashCancel:true,upper:true,gap:148},
   bearQuake:{name:'Terremoto de Pelúcia',move:'kick3',art:'quake',command:['crouch','forward','kick3'],damage:25,push:254,

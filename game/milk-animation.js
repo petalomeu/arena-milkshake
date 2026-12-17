@@ -5,19 +5,28 @@ const milkAnimation=(()=>{
     locomotion:[[249,490],[239,490],[251,490],[224,488],[239,486],[256,489]],
     combat:[[229,492],[237,489],[240,492],[235,498],[234,494],[250,498]],
     control:[[226,494],[246,495],[233,494],[245,497],[233,497],[239,497]],
-    supreme:[[242,505],[247,505],[243,505],[224,487],[224,487],[236,488]]
+    supreme:[[242,505],[247,505],[243,505],[224,487],[224,487],[236,488]],
+    'master-strikes':[[230,481],[247,483],[247,483],[229,490],[184,491],[208,490]],
+    'master-personality':[[267,492],[244,491],[247,432],[255,493],[235,493],[236,481]]
   };
   const images=new Map();
   const palm=[['combat',0],['combat',1],['combat',2]];
   const kicks=[['combat',3],['combat',4],['locomotion',5]];
   const basicArt={punch1:'palm',punch2:'push',punch3:'lift',kick1:'sweep',kick2:'knee',kick3:'sweep',sweep:'sweep'};
-  const attacks={palm,push:[['control',1],['control',2],['combat',2]],lowPalm:[['locomotion',5],['combat',1],['combat',2]],
+  const attacks={palm,push:[['control',1],['control',2],['combat',2]],
     lift:[['combat',0],['combat',5],['combat',2]],sweep:kicks,
     knee:[['locomotion',5],['combat',3],['combat',2]],
-    clinch:[['control',1],['control',0],['combat',2]]};
-  const paths={palm:[12,-131,82,-130,31,-95],push:[10,-118,87,-133,33,-95],lowPalm:[12,-67,75,-59,28,-68],
-    lift:[-14,-122,56,-155,34,-98],sweep:[23,-71,81,-33,34,-16],knee:[14,-55,59,-83,26,-57],
-    clinch:[18,-125,69,-129,36,-89]};
+    clinch:[['control',1],['control',0],['combat',2]],
+    straw:[['master-personality',0],['master-strikes',0],['combat',2]],
+    cup:[['control',1],['master-strikes',1],['combat',2]],
+    whip:[['master-strikes',2],['control',2],['combat',2]],
+    stamp:[['locomotion',5],['master-strikes',3],['locomotion',5]],
+    spoon:[['combat',3],['master-strikes',4],['combat',2]],
+    foam:[['combat',3],['master-strikes',5],['locomotion',5]]};
+  const paths={palm:[12,-131,82,-130,31,-95],push:[10,-118,87,-133,33,-95],
+    lift:[-14,-122,56,-155,34,-98],sweep:[23,-71,81,-33,34,-16],knee:[14,-55,59,-83,26,-57],clinch:[18,-125,69,-129,36,-89],
+    straw:[32,-129,96,-141,37,-94],cup:[16,-110,84,-129,40,-89],whip:[-55,-113,85,-120,21,-97],
+    stamp:[18,-36,37,-19,30,-7],spoon:[28,-60,105,-138,44,-82],foam:[16,-63,90,-45,44,-17]};
   function sheet(name){
     if(!images.has(name)){
       const image=new Image();image.src='frames/1-milk-'+name+'.webp';images.set(name,image);
@@ -27,7 +36,8 @@ const milkAnimation=(()=>{
   function warm(){for(const name of Object.keys(anchors))sheet(name);}
   function attackArt(attack){
     if(!attack)return 'palm';
-    return milkCombos[attack.combo?.id]?.hits[attack.combo.part]?.art ?? milkMoves[attack.directional]?.art ?? basicArt[attack.name];
+    return milkCombos[attack.combo?.id]?.hits[attack.combo.part]?.art ?? milkMoves[attack.directional]?.art ??
+      milkBasics[attack.milkBasic]?.art ?? basicArt[attack.name];
   }
   function landmarks(attack){return paths[attackArt(attack)];}
   function cinematicStage(shot){
@@ -38,8 +48,10 @@ const milkAnimation=(()=>{
     if(shot.age<ultimateImpact)return 3;
     return shot.age<ultimateImpact+16 ? 4 : 5;
   }
-  function pick(a,state,attack,pose,castElapsed,now,reduced){
+  function pick(a,state,attack,pose,castElapsed,now,reduced,reaction){
     const v=a.v2,shot=v?.cinematic;
+    if(reaction?.type==='victory')return reaction.seconds<.58 && !reduced ? ['control',3] : ['master-personality',4];
+    if(reaction?.type==='defeat')return ['master-personality',5];
     if(shot?.type==='grab'){
       if(shot.age<8)return ['control',0];
       if(shot.age<combat2.balance.grabContact-3)return ['control',1];
@@ -50,12 +62,16 @@ const milkAnimation=(()=>{
     if(state==='spit')return ['control',castElapsed<specialTiming.milk ? 3 : castElapsed<.62 ? 4 : 5];
     if(pose){
       const art=attackArt(attack);
-      if(attack.air && pose.index!==1)return null;
+      if(attack.air && pose.index!==1)return ['master-personality',2];
       if(attack.directional==='milkSlide' && pose.index===0)return ['locomotion',4];
+      if(art==='stamp' && pose.index===2 && !reduced && attack.age>=attack.startup+pose.active+4 && attack.age<attack.startup+pose.active+7)
+        return ['combat',3];
       return attacks[art]?.[pose.index];
     }
     if(state==='guard')return ['control',5];
-    if(state==='jump')return a.y>ground-24 && a.vy<0 ? ['locomotion',5] : null;
+    if(state==='hurt')return ['master-personality',3];
+    if(state==='crouch')return ['master-personality',1];
+    if(state==='jump')return a.y>ground-20 && a.vy<0 ? ['locomotion',5] : ['master-personality',2];
     if(v?.milkLand && ['idle','walk','run'].includes(state))return ['locomotion',5];
     if(state==='run' && v?.dash){
       const index=v.direction!==a.face ? 3 : v.dash>=combat2.profiles[1].dashLength-1 ? 1 : v.dash>3 ? 4 : 5;
@@ -66,7 +82,9 @@ const milkAnimation=(()=>{
       if(state==='run' && !reduced)return ['locomotion',[4,2,1,2][Math.floor(now/85)%4]];
       return ['locomotion',[1,2,0,2][reduced?0:Math.floor(now/115)%4]];
     }
-    return state==='idle' ? ['locomotion',0] : null;
+    if(state!=='idle')return null;
+    const idle=Math.floor(now/650)%5;
+    return reduced || idle===0 || idle===4 ? ['locomotion',0] : idle===2 ? ['master-personality',0] : ['control',3];
   }
   function draw(ctx,a,frame){
     const [name,index]=frame,image=sheet(name);
@@ -83,6 +101,56 @@ const milkAnimation=(()=>{
   }
   function ready(frame){
     const image=sheet(frame[0]);return image.complete && image.naturalWidth>0;
+  }
+  function movementFX(ctx,a){
+    const dash=a.v2?.dash || milkCombat.slideActive(a.v2?.attack);
+    const jump=a.v2?.jumps && a.y<ground && a.vy<-170 && a.y>ground-100;
+    if(!dash && !jump)return;
+    ctx.save();ctx.translate(a.x,dash?a.y:Math.min(ground,a.y+6));ctx.scale(a.face,1);
+    ctx.fillStyle='#ff83cdbd';ctx.strokeStyle='#fff0fbcc';ctx.lineWidth=1.1;
+    if(dash){
+      for(let i=0;i<4;i++){
+        ctx.globalAlpha=.7-i*.13;
+        ctx.beginPath();ctx.ellipse(-20-i*16,-3,31-i*3,5-i*.75,.03,0,Math.PI*2);ctx.fill();ctx.stroke();
+      }
+    }else{
+      ctx.globalAlpha=Math.max(0,1-(ground-a.y)/110);
+      for(let i=0;i<3;i++){
+        ctx.beginPath();ctx.arc(-18+i*15,-2-(i%2)*7,7+i*3,0,Math.PI*2);ctx.fill();ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+  function attackFX(ctx,a,attack){
+    if(!attack)return;
+    const art=attackArt(attack),relative=attack.age-attack.startup;
+    if(relative<-3 || relative>9)return;
+    const id=attack.directional;
+    if(!['straw','whip','stamp','foam','spoon'].includes(art) && id!=='milkLift')return;
+    const p=(relative+3)/12;
+    ctx.save();ctx.translate(a.x,a.y);ctx.scale(a.face,1);
+    ctx.globalAlpha=Math.sin(p*Math.PI)*.83;ctx.lineCap='round';ctx.lineWidth=3;
+    ctx.strokeStyle='#ff8ed1';ctx.fillStyle='#ffd7ef';
+    if(id==='milkLift'){
+      for(let i=0;i<3;i++){
+        const x=54+i*14,top=-25-(i===1?94:64)*Math.sin(p*Math.PI);
+        ctx.beginPath();ctx.moveTo(x-12,0);ctx.quadraticCurveTo(x-14,top*.58,x,top);ctx.quadraticCurveTo(x+11,top*.65,x+10,0);ctx.fill();ctx.stroke();
+      }
+    }else if(art==='whip' || art==='spoon'){
+      ctx.beginPath();ctx.moveTo(-17,art==='whip'?-118:-12);
+      ctx.bezierCurveTo(34,-65,95+p*19,-60,98+p*20,art==='spoon'?-151:-121);
+      ctx.lineWidth=6;ctx.stroke();ctx.strokeStyle='#fff3fb';ctx.lineWidth=1.5;ctx.stroke();
+    }else if(art==='straw'){
+      const reach=id==='milkStraw'?141:88;
+      ctx.beginPath();ctx.moveTo(56,-124);ctx.lineTo(56+(reach-56)*Math.sin(p*Math.PI),-138);ctx.stroke();
+      ctx.strokeStyle='#fff4fd';ctx.lineWidth=1;ctx.stroke();
+    }else{
+      for(let i=0;i<5;i++){
+        const rise=(art==='foam'?24:11)*Math.sin(p*Math.PI);
+        ctx.beginPath();ctx.ellipse(29+i*10+p*14,-3-rise*(i%2+.5),6+i%3,4+i%3,.1,0,Math.PI*2);ctx.fill();ctx.stroke();
+      }
+    }
+    ctx.restore();
   }
   function wave(ctx,a,quality,reduced){
     const shot=a.v2?.cinematic;
@@ -114,5 +182,5 @@ const milkAnimation=(()=>{
     }
     ctx.restore();
   }
-  return {warm,pick,draw,ready,landmarks,cinematicStage,wave};
+  return {warm,pick,draw,ready,landmarks,cinematicStage,wave,movementFX,attackFX};
 })();

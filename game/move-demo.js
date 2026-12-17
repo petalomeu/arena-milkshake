@@ -29,6 +29,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
       if(move.setup==='lowGuard')queue.push({frame:22,player:1,token:'crouch',down:true});
       queue.push({frame:move.setup==='perfect'?23:25,player:1,token:move.setup==='lowGuard'?'kick3':'punch1',down:true});
     }
+    if(move.setup==='milkParry')queue.push({frame:20,player:1,token:'special2',down:true});
     return queue.sort((a,b)=>a.frame-b.frame);
   }
 
@@ -66,7 +67,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     const defender=['guard','lowGuard','perfect','breaker'].includes(spec.setup);
     if(kind===1)milkAnimation.warm();
     if(kind===2){maykimAnimation.warm();maykimBearAnimation.warm();}
-    picks[0]=kind;picks[1]=spec.setup==='airborneTarget' ? 2 : passive&&kind===0 ? 7 : passive&&kind===13 ? 9 : defender || kind===0 ? 4 : 13;
+    picks[0]=kind;picks[1]=spec.setup==='milkParry' ? 0 : spec.setup==='airborneTarget' ? 2 : passive&&kind===0 ? 7 : passive&&kind===13 ? 9 : defender || kind===0 ? 4 : 13;
     if(picks[1]===kind)picks[1]=4;
     cpu.active=true;
     trainingConfig={life:true,energy:false,dummy:'idle'};
@@ -84,7 +85,8 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     if(spec.setup==='airborneTarget'){
       a.x=485;b.x=550;b.vy=-480;
     }
-    a.guardEnergy=Math.max(combat2.energy.reserve,spec.cost ?? 0);b.guardEnergy=combat2.energy.reserve;
+    a.guardEnergy=Math.max(combat2.energy.reserve,spec.cost ?? 0);
+    b.guardEnergy=spec.setup==='milkParry' ? combat2.energy.specialCosts[2] : combat2.energy.reserve;
     if(spec.setup==='fury')a.v2.fury=combat2.balance.furyMax;
     if(spec.setup==='grauMomentum')a.guardEnergy=combat2.energy.reserve;
     initialEnergy=a.guardEnergy;
@@ -113,6 +115,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     if(spec.id==='bearArmor')return a.hp<actorHealth;
     if(spec.id==='bearUltra')return Boolean(a.v2.cinematic?.bear);
     if(spec.id==='bearChain')return attack?.combo?.id===spec.id;
+    if(spec.id==='milkParry')return attack?.directional===spec.id && attack.deflected;
     if(spec.id==='signature')return Boolean(attack?.signature && !attack.pedro && !attack.combo);
     if(spec.id==='airCombo' || spec.id==='grauAirCombo' || spec.id==='milkAirCombo')return attack?.air && (a.v2.chain>=2 || impactCount>=2);
     if(spec.category==='combo' && championLinkedCombos[kind]?.[spec.id])return (attack?.pedro ?? attack?.combo)?.id===spec.id;

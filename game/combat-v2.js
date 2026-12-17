@@ -120,7 +120,7 @@ const combat2 = (() => {
         const labels={...Object.fromEntries(actions.map((action,i)=>[action,map[i]])),forward:'frente',back:'trás'};
         for(const move of [...Object.values(championCommandMoves[champion.kind]),...Object.values(championLinkedCombos[champion.kind])]){
           const command=move.command ? move.command.map(action=>labels[action]).join(' → ') : move.airInput
-            ? labels.jump+' + '+labels[move.airInput]+' no ar' : move.stance
+            ? labels.jump+' · '+(move.airCrouch ? labels.crouch+' + ' : '')+labels[move.airInput]+' no ar' : move.stance
               ? 'segure '+labels[move.stance]+' + '+labels[move.move] : 'próximo ataque no chão com energia cheia';
           element.textContent+=' · '+move.name+' '+command;
         }
@@ -194,18 +194,19 @@ const combat2 = (() => {
     const repeated=last?.name===name && last.count>=2;
     a.v2.repetition={name,count:last?.name===name ? last.count+1 : 1,ticks:150};
     const timing=timings(a,name,chaining,repeated),unique=directionalMoves[directional];
+    const milkBasic=a.kind===1 && !directional && !combo && !signature && !dashStrike && milkBasics[name] ? name : null;
     const windup=unique?.start ?? (combo ? Math.min(timing.startup,combo.part===0 ? 8 : 12) : timing.startup);
     const recovery=unique?.recover ?? timing.recovery;
     if(!chaining && !(a.v2.chainClock && b.v2?.juggle && b.stun)){a.v2.chain=0;a.v2.chainClock=0;}
     a.netActionId=(a.netActionId || 0)+1;a.netActionInput=inputSeq;
     a.v2.attack={name,age:0,startup:windup,recovery,used:false,hit:false,air,dashStrike,repeated,id:a.netActionId,inputSeq,
-      ...(signature && {signature:true}),...(chaining && {linked:true}),...(combo && (a.kind===0 ? {pedro:combo} : {combo})),...(directional && {directional})};
+      ...(signature && {signature:true}),...(chaining && {linked:true}),...(combo && (a.kind===0 ? {pedro:combo} : {combo})),...(directional && {directional}),...(milkBasic && {milkBasic})};
     a.v2.buffer=null;
     a.v2.move=0;
     a.v2.dashCombo=0;
     a.face=Math.sign(b.x-a.x)||a.face;
     if(a.kind===9)a.orsiStood=true;
-    a.label=directional ? directionalMoves[directional].name.toUpperCase() : combo ? linkedCombos[combo.id].name.toUpperCase() : signature ? championCombatStyles[a.kind].name.toUpperCase() : move.label;
+    a.label=(unique?.name ?? (combo ? linkedCombos[combo.id].name : signature ? championCombatStyles[a.kind].name : milkBasics[milkBasic]?.name) ?? move.label).toUpperCase();
     a.action=a.actionDuration=(windup+move.active+recovery)*tick;
     if(unique?.hop)a.vy=-unique.hop;
     const power=['light','mid','heavy'][move.level-1];
@@ -231,7 +232,7 @@ const combat2 = (() => {
   function attackStep(attack){
     const combo=comboState(attack);
     if(combo)return linkedCombos[combo.id]?.hits[combo.part];
-    return directionalMoves[attack?.directional];
+    return directionalMoves[attack?.directional] ?? milkBasics[attack?.milkBasic];
   }
   function stanceDirection(a,b,name,pressed=keys,crouching=a.v2.crouch){
     if(bearMode(a))return maykimBear.basics[name] ?? null;
@@ -295,7 +296,8 @@ const combat2 = (() => {
     if(a.action>.12 || a.recovery>0 || defending(a))return;
     if(tryUltimate(a,b,inputSeq))return;
     const air=a.y<ground || a.vy<0;
-    const direction=air ? airborneMoves[a.kind]?.[name] : stanceDirection(a,b,name);
+    const airMove=airborneMoves[a.kind]?.[name];
+    const direction=air ? directionalMoves[airMove]?.airCrouch && !v.crouch ? undefined : airMove : stanceDirection(a,b,name);
     begin(a,b,directionalMoves[direction]?.move ?? name,air,false,inputSeq,false,null,direction);
   }
   function moveFromStance(a,name,crouching){
@@ -571,6 +573,11 @@ const combat2 = (() => {
       a.x+=v.direction*p.dash*(v.direction===a.face ? 1 : .88)*dt;
       return;
     }
+    if(milkCombat.slideActive(v.attack)){
+      v.move=a.face*725*(a.slow>0 ? .60 : 1);
+      a.x+=v.move*dt;
+      return;
+    }
     const advance=directionalMoves[v.attack?.directional]?.advance;
     if((v.attack?.signature || advance) && !v.attack.used && v.attack.age<v.attack.startup+definitions[v.attack.name].active){
       const gap=(b.x-a.x)*a.face;
@@ -620,7 +627,8 @@ const combat2 = (() => {
     const width=Math.round((p.width+(a.ascended ? 5 : 0))*scale);
     if(type==='push'){
       const bear=bearForm(a),rolling=bear && (state.dash || attack?.directional==='bearRoll');
-      const extra=a.kind===2 ? bear ? (rolling ? 13 : 11) : 5 : 0;
+      const slamming=bear && attack?.directional==='bearSlam' && attack.age<attack.startup+8;
+      const extra=a.kind===2 ? bear ? (slamming ? 19 : rolling ? 13 : 11) : 5 : 0;
       const half=width+Math.round((bodyPadding[a.kind]+extra)*scale);
       const body=Math.round(height*(bear && !rolling ? .98 : .81));
       return {x:a.x-half,y:a.y-body,w:half*2,h:body};
@@ -635,7 +643,9 @@ const combat2 = (() => {
     if(!attack || attack.age<attack.startup || attack.age>=attack.startup+definitions[attack.name].active)return null;
     const data=definitions[attack.name];
     const step=attackStep(attack),peak=attack.age===attack.startup+1;
-    if(step?.radial)return {x:a.x-step.radial,y:a.y-52,w:step.radial*2,h:52};
+    if(step?.projectile)return null;
+    if(step?.radial)return {x:a.x+a.face*(step.impactOffset ?? 0)-step.radial,y:a.y-52,w:step.radial*2,h:52};
+    if(attack.directional==='milkSlide')return {x:a.x-35,y:a.y-44,w:70,h:42};
     const reach=step ? step.reach*(peak ? 1 : .86) : data.reach;
     const extent=Math.round(reach*p.range*(a.baby>0 ? .78 : 1)*(a.kind===13 && attack.name==='kick2' ? 1.07 : 1));
     const offset=12;
@@ -658,13 +668,14 @@ const combat2 = (() => {
     Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y,b.y));}
   function keepImpactPose(actor,attack){
     if(!championUltimates[actor.kind] || !actor.v2.impactStop)return;
-    const {name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,combo,directional}=attack;
-    actor.v2.contactPose={name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,combo,directional};
+    const {name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,combo,directional,milkBasic}=attack;
+    actor.v2.contactPose={name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,combo,directional,milkBasic};
   }
   function bodyGap(a,b){
     const passingCharge=(a.charge || b.charge) && a.kind!==2 && b.kind!==2;
     if(!a.hp || !b.hp || passingCharge || a.bedWalk || b.bedWalk ||
-        a.v2?.escape || b.v2?.escape || a.nap || b.nap || a.asleep || b.asleep || embrace)return 0;
+        a.v2?.escape || b.v2?.escape || milkCombat.slideActive(a.v2?.attack) || milkCombat.slideActive(b.v2?.attack) ||
+        a.nap || b.nap || a.asleep || b.asleep || embrace)return 0;
     const one=box(a,'push'),two=box(b,'push');
     return one.y+one.h<=two.y || two.y+two.h<=one.y ? 0 : (one.w+two.w)/2;
   }
@@ -804,6 +815,15 @@ const combat2 = (() => {
       if(!attack)continue;
       if(cannotAct(actor) || actor.nap || actor.charge || embrace){interrupt(actor);continue;}
       const area=box(actor,'hit'),step=attackStep(attack);
+      if(attack.age===attack.startup){
+        if(step?.projectile){
+          milkCombat.launch(actor,step.projectile,step.damage,step.push);attack.used=true;
+        }else if(attack.directional==='bearSlam'){
+          const x=actor.x+actor.face*step.impactOffset,y=actor.y-3;
+          emitCombatFX('bearGround',actor,null,4,0,'punch',0,0,undefined,{x,y,zone:'leg'});
+        }
+      }
+      if(attack.directional==='milkParry' && area && !attack.deflected)milkCombat.reflect(actor,attack);
       const point=!attack.used && area && impactPoint(area,target,actor.face);
       if(point && target.hp && !target.knockedFor && !target.v2.escape && !target.v2.juggle?.protected &&
           (!(step?.grab || step?.radial) || target.y===ground) &&
@@ -848,6 +868,7 @@ const combat2 = (() => {
       attack.hit=hit(actor,target,(step?.damage ?? data.damage)*comboScale*p.force*repeatedPower,
         (step?.push ?? data.push)*force,stun*tick,false,false,0,'v2_hit_'+contact,true,'upper',point);
       if(!attack.hit || target.hp===wasHit)continue;
+      if(attack.directional==='bearSlam')impact(4);
       if(attack.directional==='grauRush')actor.guardEnergy=Math.min(energy.max,actor.guardEnergy+maykimMomentum.energy);
       keepImpactPose(actor,attack);
       actor.v2.chain++;

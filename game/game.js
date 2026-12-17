@@ -338,7 +338,7 @@ const roster = [
 ];
 const characters = [...roster,{name:'Maykim do Grau',subtitle:'O Maior Campeão',color:'#cda3ff'},{name:'Caleca',subtitle:'O Surfista Prateado',color:'#d8ebff'},{name:'Leandro Marçal',color:'#ffb1ad'},{name:'Pupinho',color:'#d6f77c'},{name:'Fabio Toscana',color:'#8fc8ff'},{name:'Angélica do Mounjaro',color:'#ff9def'},{name:'Gabriel Soneca do Almoço',color:'#d1b0ff'},{name:'Orsi Chefinho',color:'#ffd797'},{name:'Matheus the Printer',color:'#b6efbc'},{name:'Paulo Feliz',color:'#ffe28b'},{name:'CyberAlfredo',color:'#7ae9ff'},{name:'Lucreci do Pataco',subtitle:'Cabeção Natural',color:'#31c9f5',passive:'Causa até 40% mais dano contra campeões que evoluem, ficam maiores ou entram em forma ampliada.',portrait:'frames/13-portrait.png'},{name:'DêDêw',subtitle:'Punhos fortes',color:'#ffc477',passive:'Mão gradona: +15% de força. DêDêwzinhu causa um impacto próximo e aumenta a força e a velocidade dos golpes por '+dedewBabySeconds+' segundos.',portrait:'frames/14-portrait.png'}];
 characters.forEach((character,kind)=>{character.portrait='frames/'+kind+'-portrait.webp';});
-characters[1].subtitle='O Campeão Amoroso';
+characters[1].subtitle='O Mestre da Cremozidade';
 characters[1].passive='Amoroso: acertar golpes concede 15% de defesa por 3 segundos. Só o Abraço Down recupera 2 de vida ao acertar.';
 characters.push({name:'Pupinho JR',subtitle:'O Pequeno Judoca',color:'#f6d66b',portrait:'frames/15-portrait.webp',
   passive:'Dupla de Família: +20% de dano quando Pupinho faz parte da dupla.'});
@@ -1358,7 +1358,7 @@ function cpuSpecialRange(a,b,gap){
   }
 }
 const cpuThreats=new Set(['foon-wave','strawberry-spit','lucreci-fire','lucreci-money','dedew-coffee','money-truck','chocolate','gas',
-  'toscana','guinea-fowl','blanket','pillow','cheese','printed-shot','joy-heart','tablet','battery']);
+  'toscana','guinea-fowl','blanket','pillow','cheese','printed-shot','joy-heart','tablet','battery','milk-technique']);
 function cpuAttack(a,b,name){
   if(a.v2)combat2.basic(a,b,name);
   else attack(a,b,name.startsWith('kick') ? 3 : 0);
@@ -1404,7 +1404,7 @@ function chooseCPUPlan(a,b,difficulty,style){
      (incoming || threat && gap<172 && near) && Math.random()<difficulty.guard*style.guard){
     cpu.guard=.15+style.patience*.25;
     cpu.crouchGuard=Boolean(move && combat2.strikeLevel(move)==='low' || b.charge && [0,2,3].includes(b.kind) ||
-      incoming && ['guinea-fowl','gas','cheese'].includes(incoming.kind));
+      incoming && (['guinea-fowl','gas','cheese'].includes(incoming.kind) || incoming.kind==='milk-technique' && ['bubble','rain'].includes(incoming.type)));
     return 'guard';
   }
   if(!ready || cpu.guard)return 'wait';
@@ -1722,6 +1722,7 @@ function updateTechEffect(effect,attacker,target,dt) {
   return true;
 }
 function effectPosition(effect) {
+  if(effect.kind==='milk-technique')return effect.x;
   if(effect.kind==='foon-wave')return foonPosition(effect);
   if(effect.kind==='strawberry-spit')return effect.x+effect.face*(43+Math.max(0,effect.time-specialTiming.milk)*640);
   if(effect.kind===furtiva.kind || effect.kind===lilKang.kind)return fighters[effect.owner].x;
@@ -1869,6 +1870,8 @@ function updateLilKang(effect,a,b,dt) {
 
 function updateEffects(dt) {
   for (const effect of effects) {
+    if(effect.deflected)continue;
+    if(effect.kind==='milk-technique'){effect.time+=dt;milkCombat.update(effect,dt);continue;}
     if(visualEffectDuration[effect.kind]){effect.time+=dt;continue;}
     const previousTime=effect.time;
     const old=effectPosition(effect);
@@ -2118,10 +2121,10 @@ function updateEffects(dt) {
   }
   const duration={'money-truck':1.55,'strawberry-spit':.91,'down-hearts':.85,'foon-wave':.87,'dedew-coffee':.85,'dedew-quake':.46,rescue:1.15,chocolate:1.05,gas:1.30,teleport:.49,toscana:.56,'guinea-fowl':.94,blanket:2.16,pillow:.85,physio:1.03,cheese:3.4,print:.70,'printed-shot':.65,'joy-heart':.47,'tablet-ship':1.74,tablet:1,battery:1.30,'tablet-blast':.37,'lucreci-fire':.82,'lucreci-money':1.02,
     [furtiva.kind]:furtiva.smoke,[lilKang.kind]:lilKang.cast};
-  effects=effects.filter(effect=>effect.time<(visualEffectDuration[effect.kind] ??
+  effects=effects.filter(effect=>!effect.deflected && (effect.kind==='milk-technique' ? milkCombat.alive(effect) : effect.time<(visualEffectDuration[effect.kind] ??
     (effect.kind==='rescue' ? rescueEnd :
       effect.kind==='joy-heart' && effect.slot===1 ? .64 : duration[effect.kind])) &&
-    !((effect.kind==='tablet' || effect.kind==='battery') && effect.hit));
+    !((effect.kind==='tablet' || effect.kind==='battery') && effect.hit)));
 }
 
 function drawEffectSprite(image,x,y,width,face) {
@@ -2575,11 +2578,12 @@ function drawLilKangTrail(effect) {
   ctx.restore();
 }
 
-const foregroundEffects=new Set(['tablet','tablet-pixels','toscana-crumbs','basic-impact','movement-wind','dash-impact','champion-cast','champion-hit','tag-entry',
+const foregroundEffects=new Set(['tablet','tablet-pixels','toscana-crumbs','basic-impact','movement-wind','dash-impact','champion-cast','champion-hit','tag-entry','milk-technique',
   furtiva.kind,'jr-stars','jr-kick-trail']);
 function drawEffects(layer) {
   for (const effect of effects) {
     if(effect.kind!=='rescue' && layer && foregroundEffects.has(effect.kind)!==(layer==='front'))continue;
+    if(effect.kind==='milk-technique'){milkCombat.draw(ctx,effect);continue;}
     if(effect.kind===furtiva.kind){
       drawFurtivaSmoke(effect);
       if(effect.missed && effect.time<furtiva.throwTime+.50){
@@ -3404,7 +3408,7 @@ function fighter(a,pressed = keys,quality='high') {
   const saluting=a.hp>0 && a.saluteFor>0 && !a.knockedFor;
   const authored=saluting ? championAnimations.authored(a.kind,'victory',2*(1-a.saluteFor/knockdownTiming.salute),reduceMotion.matches)
     : celebration || visibleGesture && personality.type==='taunt' ? personality.authored : null;
-  const propPose=authored==='coffee' ? dedewCoffeePose : authored==='milk-sip' ? downIdle
+  const propPose=authored==='coffee' ? dedewCoffeePose : authored==='milk-sip' && a.kind!==1 ? downIdle
     : authored==='horn-raise' ? specialSequence['0-sequence-horn-lift'] : authored==='horn-play' ? specialSequence['0-sequence-horn-cast'] : null;
   if(authored && authored!=='pedro-fist'){
     state=sprites[a.kind][authored]?.length || loadRosterHD(a.kind)?.[authored]?.length ? authored : 'idle';
@@ -3515,8 +3519,10 @@ function fighter(a,pressed = keys,quality='high') {
   const bearFrame=bearForm(a) && maykimBearAnimation.pick(a,state,move,modernPose,ground,now,reduceMotion.matches);
   const grauFrame=a.kind===2 && !bearFrame && (shot ? maykimAnimation.cinematic(shot) : !authored && !special && !hasCast && !a.charge &&
     maykimAnimation.pick(a,state,move,modernPose,ground,reduceMotion.matches));
+  const milkReaction=saluting ? {type:'victory',seconds:knockdownTiming.salute-a.saluteFor} :
+    phase==='end' ? personality ?? (!a.hp ? {type:'defeat'} : null) : null;
   const milkFrame=a.kind===1 && (shot ? ['supreme',milkAnimation.cinematicStage(shot)] :
-    !authored && milkAnimation.pick(a,state,move,modernPose,castElapsed,now,reduceMotion.matches));
+    (!authored || milkReaction || authored==='milk-sip') && milkAnimation.pick(a,state,move,modernPose,castElapsed,now,reduceMotion.matches,milkReaction));
   const recoil=pilot ? 0 : fx?.hitReaction(a) ?? 0;
   const combatPoseTransform=!pilot && !bearFrame && !grauFrame && !milkFrame && !authored && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
   if(combatPoseTransform){
@@ -3679,9 +3685,16 @@ function fighter(a,pressed = keys,quality='high') {
   }
   if(guard){
     ctx.save();
-    ctx.strokeStyle=a.blockFlash ? '#d8fbff' : '#81bfff9c';
+    ctx.strokeStyle=a.kind===1 ? a.blockFlash ? '#fff4fb' : '#ffb5e2' : a.blockFlash ? '#d8fbff' : '#81bfff9c';
     ctx.lineWidth=a.blockFlash ? 4 : 2;
     ctx.beginPath();ctx.ellipse(a.x+a.face*22,a.y-(crouching ? 69 : 91),31,crouching ? 44 : 54,0,a.face>0 ? -1.12 : 2.02,a.face>0 ? 1.12 : 4.26);ctx.stroke();
+    if(a.kind===1){
+      ctx.fillStyle=a.blockFlash ? '#ffc4e391' : '#ffc4e344';
+      ctx.fill();
+      for(let i=0;i<4;i++){
+        ctx.beginPath();ctx.arc(a.x+a.face*(47+i%2*7),a.y-(crouching?90:121)+i*20,3+i%3,0,Math.PI*2);ctx.fill();
+      }
+    }
     ctx.restore();
   }
   if (a.kind===10 && a.hp && (a.migraineTicks || a.migrainePulse)) drawMigraine(a);
@@ -3941,10 +3954,14 @@ function frame(now) {
   for(const a of poses){
     drawRodeo(a,poses[1-a.i]);
     drawGrauFinish(a,poses[1-a.i],quality);
+    if(a.kind===1 && phase==='fight')milkAnimation.movementFX(ctx,a);
   }
   if(phase==='fight' && usesCombat2())for(const a of poses)fx?.anticipation(ctx,a,combat2.definitions);
   drawCombatants(poses,quality);
-  for(const a of poses)if(a.kind===1)milkAnimation.wave(ctx,a,quality,reduceMotion.matches);
+  for(const a of poses)if(a.kind===1){
+    milkAnimation.wave(ctx,a,quality,reduceMotion.matches);
+    if(!a.v2?.cinematic && phase==='fight')milkAnimation.attackFX(ctx,a,a.v2?.contactPose ?? a.v2?.attack);
+  }
   drawEffects('front');
   fx?.projectiles(ctx,effects,effectPosition,actors);
   if(phase==='fight')for(const a of poses)fx?.trace(ctx,a,usesCombat2() ? combat2.definitions : null);

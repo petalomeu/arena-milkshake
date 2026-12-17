@@ -29,7 +29,7 @@ const moveGuideCatalog=(()=>{
     const style=championCombatStyles[kind];
     const moves=Object.entries(combat2.definitions).map(([id,definition])=>{
       const low=id==='sweep';
-      return {id,name:definition.label,category:'basic',steps:low?[hold('crouch'),tap('kick3')]:[tap(id)],
+      return {id,name:kind===1?milkBasics[id]?.name ?? definition.label:definition.label,category:'basic',steps:low?[hold('crouch'),tap('kick3')]:[tap(id)],
         base:id,description:low?descriptions.sweep:'Golpe básico do Combate 2.0.'};
     });
     moves.push({id:'airKick',name:'Chute aéreo',category:'directional',steps:[hold('jump'),tap('kick1')],
@@ -71,15 +71,16 @@ const moveGuideCatalog=(()=>{
     if(kind===1){
       for(const [id,move] of Object.entries(milkMoves)){
         if(id==='milkUltimate')continue;
+        const steps=move.command?sequence(move.command):move.airCrouch?[hold('jump'),hold('crouch'),tap(move.airInput)]:[hold(move.stance),tap(move.move)];
         moves.push({id,name:move.name,category:move.grab?'grab':move.cost?'super':'directional',direction:id,
-          steps:move.command?sequence(move.command):[hold(move.stance),tap(move.move)],base:move.move,gap:move.gap,cost:move.cost,
-          description:move.grab?descriptions.grab:undefined});
+          steps,base:move.move,gap:move.gap,cost:move.cost,times:move.times,setup:id==='milkParry'?'milkParry':undefined,
+          description:move.grab?descriptions.grab:move.description});
       }
       for(const [id,combo] of Object.entries(milkCombos))moves.push({id,name:combo.name,category:'combo',gap:combo.gap,
         steps:sequence(combo.command),description:'Acerte a abertura para encadear os outros dois golpes.'});
       moves.push({id:'milkAirCombo',name:'Granizado Aéreo',category:'combo',gap:68,
         steps:[...sequence(milkMoves.milkLift.command),hold('jump'),tap('punch1'),tap('punch2')],
-        times:[20,25,30,45,51,59],description:'Lance com Colher Ascendente e siga com dois golpes no ar.'});
+        times:[20,25,30,45,51,59],description:'Lance com Fonte de Morango e siga com dois golpes no ar.'});
     }
     if(kind===0){
       for(const [id,combo] of Object.entries(pedroCombos)){

@@ -22,26 +22,32 @@ A folha foi gerada com o ImageGen integrado, usando `1-hd-idle.webp` e `1-hd-pun
 
 ## Combate 2.0
 
-Milk Down tem 33 entradas no guia interativo, a mesma quantidade do Pedro. Seu estilo combina passos curtos, arrancada baixa, deslocamento de recuo e golpes de mão aberta. O copo permanece na mão esquerda. Abraço Down e Gorfinho de Morango conservam os comandos F e G.
+O Mestre da Cremozidade tem 33 entradas no guia interativo, a mesma quantidade do Pedro. Mexe o canudo em repouso, protege o copo ao agachar, avança numa trilha de milkshake, salta com espuma e ergue a bebida para brindar quando vence. Abraço Down e Gorfinho de Morango conservam F e G.
 
 | Técnica | Comando padrão |
 | --- | --- |
+| Canudada, Copada, Chicote Cremoso | Q, W, E respectivamente |
+| Sapateado, Chute de Colher, Estouro de Espuma | A, S, D respectivamente |
 | Pressão de Morango | Q, frente, E |
 | Dois Canudos | Q, Q, S |
 | Tranca Gelada | W, ↓, D |
 | Granizado Aéreo | ↓, frente, Q, pulo, Q, W |
 | Pegada Fria | Segure frente e aperte E |
-| Joelho do Balcão | Segure frente e aperte S |
-| Mão de Gelo | Segure trás e aperte W |
-| Palma Rasteira | Segure ↓ e aperte Q |
-| Chute na Base | Segure ↓ e aperte A |
-| Passo do Freezer | Frente, frente, D |
-| Colher Ascendente | ↓, frente, Q |
-| Troco de Chantili | Q, trás, D |
+| Canudo Elástico | Segure frente e aperte Q |
+| Escorregão Malandro | Frente, frente, D |
+| Tampa Voadora | ↓, frente, E |
+| Fonte de Morango | ↓, frente, Q |
+| Bolha Saltitante | Frente, frente, W |
+| Chuva Cremosa | Pule e use ↓ + S no ar |
+| Redemoinho de Canudo | Segure trás e aperte Q |
 | Onda de Granita | ↓, trás, D com 100 de energia |
 | Nevasca de Morango | Próximo ataque no chão com 100 de energia |
 
 A Nevasca concentra energia no copo e solta uma onda baixa de milkshake com cristais de gelo. O impacto é sincronizado com o quadro 180 da cena. A guarda baixa pode bloqueá-lo e a onda pode errar fora do alcance. A Onda de Granita usa a mesma energia quando acionada pelo comando dedicado.
+
+A tampa percorre a altura do tronco. A bolha e a chuva atingem baixo e podem ser bloqueadas com guarda baixa. O Redemoinho devolve um projétil compatível quando ele toca o arco nos três quadros ativos. O guia usa o Foon do Pedro para exercitar a janela. O Escorregão atravessa durante a arrancada quando existe espaço atrás do oponente.
+
+No duelo contra o Ursão, a Bengalada Suprema usa seis poses da preparação até recolher a bengala. A separação entre os corpos cresce durante a pancada. O impacto e a área baixa partem da ponta da bengala, com rastro magenta, onda no piso e poeira. O golpe pode errar por distância, ser evitado com salto ou bloqueado agachado.
 
 ### Atlas e prompts de produção
 
@@ -51,3 +57,6 @@ Os quatro atlas foram gerados no ImageGen integrado com `1-hd-idle.webp` como re
 - [Golpes](game/frames/1-milk-combat.webp) pediu preparação de ombro, palma estendida, recolhimento, joelho levantado, chute baixo e palma ascendente.
 - [Controle e especiais](game/frames/1-milk-control.webp) pediu alcance para agarrar, tração, soltura, gole, sopro e defesa alta com a palma.
 - [Supremo](game/frames/1-milk-supreme.webp) pediu preparação com o copo, concentração, elevação, passada, projeção do copo e recomposição. As seis poses são sincronizadas com o tempo da cena no anfitrião.
+- [Básicos da Cremozidade](game/frames/1-milk-master-strikes.webp) pediu seis contatos em poses inteiras, voltadas à direita, com base comum e fundo transparente. As poses mostram estocada com canudo, pancada lateral com o copo, braço aberto em chicote, joelho em pisão, chute ascendente e chute baixo para empurrar espuma. Uma segunda edição no ImageGen removeu o fundo cinza da primeira geração.
+- [Personalidade](game/frames/1-milk-master-personality.webp) pediu seis poses do mesmo Milk Down mexendo o canudo, agachado sobre o copo, no ar, desequilibrado com respingos, brindando e ajoelhado tentando alcançar o copo caído.
+- [Bengalada Suprema](game/frames/2-urso-slam.webp) usou o atlas original do Ursão no ImageGen como referência e pediu preparação com bengala baixa, torção de ombro, bengala sobre a cabeça, descida, contato no chão e recuperação. A engine desenha o rastro e o impacto em separado.
