@@ -41,7 +41,7 @@ const moveGuideCatalog=(()=>{
       setup:airborneSignature?'airborneTarget':undefined,
       description:descriptions.signature+(airborneSignature?' A prévia usa um alvo no ar para mostrar a continuação.':'')});
     specials[kind].forEach((name,i)=>moves.push({
-      id:'special'+(i+1),name,category:kind===1 && i===0?'grab':'special',steps:[tap('special'+(i+1))],
+      id:'special'+(i+1),name,category:'special',steps:[tap('special'+(i+1))],
       cost:combat2.energy.specialCosts[i+1],slot:i+1,gap:specialGaps[kind]?.[i],
       ...(kind===7 && i===1?{setup:'regen',description:'Recupera vida. A demonstração começa com vida reduzida.'}:{}),
       ...(kind===12 && i===0?{setup:'tablet',description:'A nave solta tablets do alto. O alvo deve estar sob a trajetória da queda.'}:{}),
@@ -67,6 +67,19 @@ const moveGuideCatalog=(()=>{
       moves.push({id:'grauMomentum',name:maykimMomentum.name,category:'passive',steps:[],setup:'grauMomentum',
         demonstration:sequence(maykimMoves.grauRush.command),gap:maykimMoves.grauRush.gap,
         description:'Acertar Grau Relâmpago concede '+maykimMomentum.energy+' de energia adicional.'});
+    }
+    if(kind===1){
+      for(const [id,move] of Object.entries(milkMoves)){
+        if(id==='milkUltimate')continue;
+        moves.push({id,name:move.name,category:move.grab?'grab':move.cost?'super':'directional',direction:id,
+          steps:move.command?sequence(move.command):[hold(move.stance),tap(move.move)],base:move.move,gap:move.gap,cost:move.cost,
+          description:move.grab?descriptions.grab:undefined});
+      }
+      for(const [id,combo] of Object.entries(milkCombos))moves.push({id,name:combo.name,category:'combo',gap:combo.gap,
+        steps:sequence(combo.command),description:'Acerte a abertura para encadear os outros dois golpes.'});
+      moves.push({id:'milkAirCombo',name:'Granizado Aéreo',category:'combo',gap:68,
+        steps:[...sequence(milkMoves.milkLift.command),hold('jump'),tap('punch1'),tap('punch2')],
+        times:[20,25,30,45,51,59],description:'Lance com Colher Ascendente e siga com dois golpes no ar.'});
     }
     if(kind===0){
       for(const [id,combo] of Object.entries(pedroCombos)){

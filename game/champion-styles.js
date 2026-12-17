@@ -24,7 +24,7 @@ const championStyles = [
 // Order follows the roster. Mobility scales walk, acceleration, dash speed and air control.
 const championCombatStyles = [
   ['Eco do Berrante','punch3',1.06,1.11,1.06,1.01],
-  ['Granizado de Morango','kick2',1.14,1.18,1.10,1.15],
+  ['Granizado de Morango','kick2',1.10,1.33,1.17,1.02],
   ['Corte de Giro','punch2',1.22,1.36,1.39,1.28],
   ['Quebra da Onda','kick3',1.16,1.14,1.14,1.20],
   ['Resposta Imediata','punch1',1.13,1.16,1.11,1.11],
@@ -84,6 +84,38 @@ const pedroDirectional = {
   thunder:{name:'Trovão da Roça',command:['crouch','back','kick3'],move:'kick3',art:'stomp',
     damage:43,push:325,reach:135,center:64,low:true,launch:300,cost:100},
   ultimate:{name:'O Último Berrante',move:'kick3',art:'stomp',damage:57,push:395,reach:135,center:64,low:true,start:20,recover:35}
+};
+
+const milkMoves={
+  milkClinch:{name:'Pegada Fria',stance:'forward',move:'punch3',art:'clinch',grab:true,damage:14,push:218,reach:64,center:102,start:10,recover:26,gap:66},
+  milkKnee:{name:'Joelho do Balcão',stance:'forward',move:'kick2',art:'knee',damage:10,push:112,reach:82,center:94,start:9,recover:19,upper:true},
+  milkPalm:{name:'Mão de Gelo',stance:'back',move:'punch2',art:'palm',damage:10,push:145,reach:88,center:110,start:8,recover:18},
+  milkLow:{name:'Palma Rasteira',stance:'crouch',move:'punch1',art:'lowPalm',damage:6,push:80,reach:82,center:55,start:6,recover:15,low:true},
+  milkToe:{name:'Chute na Base',stance:'crouch',move:'kick1',art:'sweep',damage:7,push:85,reach:86,center:24,start:7,recover:15,low:true},
+  milkSlide:{name:'Passo do Freezer',command:['forward','forward','kick3'],move:'kick2',art:'sweep',dashCancel:true,follow:true,
+    damage:13,push:98,reach:104,center:25,start:10,recover:22,advance:610,low:true,gap:143},
+  milkLift:{name:'Colher Ascendente',command:['crouch','forward','punch1'],move:'punch2',art:'lift',follow:true,jumpCancel:true,
+    damage:11,push:78,reach:88,center:112,start:10,recover:20,launch:385,upper:true,gap:68},
+  milkReturn:{name:'Troco de Chantili',command:['punch1','back','kick3'],opener:'punch1',standalone:true,move:'kick3',art:'sweep',
+    damage:16,push:195,reach:110,center:28,start:12,recover:24,advance:310,low:true,gap:72},
+  milkGranita:{name:'Onda de Granita',command:['crouch','back','kick3'],move:'kick3',art:'sweep',cost:100,
+    damage:39,push:280,reach:132,center:30,start:18,recover:33,launch:275,low:true,gap:106},
+  milkUltimate:{name:'Nevasca de Morango',move:'punch3',art:'ultimate',damage:55,push:315,reach:150,center:88,radial:149,
+    low:true,start:20,recover:35,knockup:290,gap:105,description:'Uma onda de milkshake gelado se quebra em cristais. Defenda agachado para bloquear.'}
+};
+const milkCombos={
+  milkPressure:{name:'Pressão de Morango',command:['punch1','forward','punch3'],gap:72,hits:[
+    {move:'punch2',art:'palm',damage:11,push:65,reach:94,center:109},
+    {move:'punch3',art:'lift',damage:17,push:173,reach:99,center:110}
+  ]},
+  milkStraws:{name:'Dois Canudos',command:['punch1','punch1','kick2'],gap:71,hits:[
+    {move:'punch2',art:'palm',damage:10,push:70,reach:98,center:118},
+    {move:'kick2',art:'knee',damage:15,push:201,reach:105,center:90,upper:true}
+  ]},
+  milkLock:{name:'Tranca Gelada',command:['punch2','crouch','kick3'],gap:72,hits:[
+    {move:'kick1',art:'sweep',damage:9,push:65,reach:103,center:29,low:true},
+    {move:'punch3',art:'palm',damage:16,push:159,reach:112,center:102}
+  ]}
 };
 
 const maykimMoves = {
@@ -162,9 +194,9 @@ const bearCombos={
 const bearMode=a=>a?.kind===2 && a.v2?.bear>0;
 const bearAttack=attack=>Boolean(bearMoves[attack?.directional] || bearCombos[attack?.combo?.id]);
 const bearForm=a=>a?.kind===2 && (bearMode(a) || a.v2?.cinematic?.bear || bearAttack(a.v2?.attack));
-const championCommandMoves={0:pedroDirectional,2:maykimMoves};
-const championLinkedCombos={0:pedroCombos,2:maykimCombos};
-const championUltimates={0:'ultimate',2:'grauUltimate'};
+const championCommandMoves={0:pedroDirectional,1:milkMoves,2:maykimMoves};
+const championLinkedCombos={0:pedroCombos,1:milkCombos,2:maykimCombos};
+const championUltimates={0:'ultimate',1:'milkUltimate',2:'grauUltimate'};
 
 function paintChampionBurst(ctx, style, progress, size, face, count, slot = 0) {
   const primary = slot === 2 ? style.accent : style.color;

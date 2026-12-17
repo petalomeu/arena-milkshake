@@ -64,6 +64,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     failure=result='';seen=[];history=[];dirty=true;
     const passive=spec.setup==='passive';
     const defender=['guard','lowGuard','perfect','breaker'].includes(spec.setup);
+    if(kind===1)milkAnimation.warm();
     if(kind===2){maykimAnimation.warm();maykimBearAnimation.warm();}
     picks[0]=kind;picks[1]=spec.setup==='airborneTarget' ? 2 : passive&&kind===0 ? 7 : passive&&kind===13 ? 9 : defender || kind===0 ? 4 : 13;
     if(picks[1]===kind)picks[1]=4;
@@ -113,7 +114,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     if(spec.id==='bearUltra')return Boolean(a.v2.cinematic?.bear);
     if(spec.id==='bearChain')return attack?.combo?.id===spec.id;
     if(spec.id==='signature')return Boolean(attack?.signature && !attack.pedro && !attack.combo);
-    if(spec.id==='airCombo' || spec.id==='grauAirCombo')return attack?.air && (a.v2.chain>=2 || impactCount>=2);
+    if(spec.id==='airCombo' || spec.id==='grauAirCombo' || spec.id==='milkAirCombo')return attack?.air && (a.v2.chain>=2 || impactCount>=2);
     if(spec.category==='combo' && championLinkedCombos[kind]?.[spec.id])return (attack?.pedro ?? attack?.combo)?.id===spec.id;
     if(spec.slot)return Boolean(a.cool[spec.slot] && (a.netActionId||0)>targetHitBaseline);
     if(spec.id==='breaker')return a.v2.breakerUsed;

@@ -116,9 +116,9 @@ const combat2 = (() => {
         for(const move of Object.values(pedroDirectional))if(move.command)element.textContent+=' · '+move.name+' '+move.command.map(action=>keys[action]).join(' → ');
         element.textContent+=' · O Último Berrante no próximo ataque no chão com energia cheia';
       }else if(champion)element.textContent+=' · '+championCombatStyles[champion.kind].name+': '+map[10]+' → frente → '+map[5];
-      if(champion?.kind===2){
+      if(champion?.kind===1 || champion?.kind===2){
         const labels={...Object.fromEntries(actions.map((action,i)=>[action,map[i]])),forward:'frente',back:'trás'};
-        for(const move of [...Object.values(maykimMoves),...Object.values(maykimCombos)]){
+        for(const move of [...Object.values(championCommandMoves[champion.kind]),...Object.values(championLinkedCombos[champion.kind])]){
           const command=move.command ? move.command.map(action=>labels[action]).join(' → ') : move.airInput
             ? labels.jump+' + '+labels[move.airInput]+' no ar' : move.stance
               ? 'segure '+labels[move.stance]+' + '+labels[move.move] : 'próximo ataque no chão com energia cheia';
@@ -598,6 +598,7 @@ const combat2 = (() => {
   function afterMomentum(a,wasAirborne){
     if(wasAirborne && a.y===ground){
       a.v2.jumps=0;a.v2.airCut=false;
+      if(a.kind===1)a.v2.milkLand=6;
       if(a.kind===2)a.v2.grauLand=6;
     }
     if(a.y<104){a.y=104;a.vy=Math.max(0,a.vy);}
@@ -618,7 +619,10 @@ const combat2 = (() => {
     const height=Math.round((p.height+(a.ascended ? 13 : 0))*scale*(squat || resting ? .67 : 1));
     const width=Math.round((p.width+(a.ascended ? 5 : 0))*scale);
     if(type==='push'){
-      const half=width+Math.round(bodyPadding[a.kind]*scale),body=Math.round(height*.81);
+      const bear=bearForm(a),rolling=bear && (state.dash || attack?.directional==='bearRoll');
+      const extra=a.kind===2 ? bear ? (rolling ? 13 : 11) : 5 : 0;
+      const half=width+Math.round((bodyPadding[a.kind]+extra)*scale);
+      const body=Math.round(height*(bear && !rolling ? .98 : .81));
       return {x:a.x-half,y:a.y-body,w:half*2,h:body};
     }
     const torso=Math.round(height*1.13)+(a.kind===2 && !squat ? 12 : 0);
@@ -658,7 +662,8 @@ const combat2 = (() => {
     actor.v2.contactPose={name,id,age,startup,recovery,air,dashStrike,signature,linked,pedro,combo,directional};
   }
   function bodyGap(a,b){
-    if(!a.hp || !b.hp || a.charge || b.charge || a.bedWalk || b.bedWalk ||
+    const passingCharge=(a.charge || b.charge) && a.kind!==2 && b.kind!==2;
+    if(!a.hp || !b.hp || passingCharge || a.bedWalk || b.bedWalk ||
         a.v2?.escape || b.v2?.escape || a.nap || b.nap || a.asleep || b.asleep || embrace)return 0;
     const one=box(a,'push'),two=box(b,'push');
     return one.y+one.h<=two.y || two.y+two.h<=one.y ? 0 : (one.w+two.w)/2;
@@ -732,6 +737,7 @@ const combat2 = (() => {
     if(age===balance.ultimateHorn){
       for(const {player} of s.casts){
         if(fighters[player].kind===0)playClip('horn');
+        else if(fighters[player].kind===1){sound('sip');combatCue('energy_charge');}
         else if(fighters[player].v2.cinematic.bear)combatCue('ground_impact');
         else{playClip('mayconDash');combatCue('energy_release');}
       }
@@ -908,6 +914,7 @@ const combat2 = (() => {
       if(s.furyActive>0)s.furyActive--;
       if(s.bearIntro>0)s.bearIntro--;
       if(bearMode(a) && !s.bearIntro)drainBear(a,1);
+      if(s.milkLand>0)s.milkLand--;
       if(s.grauLand>0)s.grauLand--;
       if(s.fury>=balance.furyMax)activateFury(a);
       else if(s.fury>0 && hostTick-(s.furyLast ?? 0)>=balance.furyDelay)s.fury=Math.max(0,s.fury-balance.furyDecay*tick);

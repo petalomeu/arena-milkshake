@@ -248,6 +248,7 @@ const arenaFX = (()=>{
   function attackLandmarks(a,attack){
     if(a.kind===0 && typeof pedroAnimation!=='undefined')return pedroAnimation.motion(attack);
     if(bearAttack(attack) && typeof maykimBearAnimation!=='undefined')return maykimBearAnimation.landmarks(attack);
+    if(a.kind===1)return milkAnimation.landmarks(attack);
     if(a.kind===2 && typeof maykimAnimation!=='undefined')return maykimAnimation.landmarks(attack);
     return null;
   }
@@ -278,7 +279,24 @@ const arenaFX = (()=>{
   }
   function observeUltimate(a,state){
     const shot=a.v2?.cinematic,horn=typeof combat2==='undefined' ? 61 : combat2.balance.ultimateHorn;
-    if(shot?.type!=='ultimate'){state.horn=false;state.grauStage=-1;state.bearImpact=false;return;}
+    if(shot?.type!=='ultimate'){state.horn=false;state.grauStage=-1;state.milkStage=-1;state.bearImpact=false;return;}
+    if(a.kind===1){
+      const stage=milkAnimation.cinematicStage(shot),preset=presets[settings.quality];
+      if(state.milkStage===stage)return;
+      state.milkStage=stage;
+      if(stage===1 || stage===2){
+        const cup=actorEvent('windup',a,a.x+a.face*(stage===2?45:34),a.y-(stage===2?158:119),2);
+        burst(cup,'crystal',Math.ceil(preset.burst*.5),.68);
+        burst(cup,'drop',Math.ceil(preset.burst*.32),.64);
+      }
+      if(stage===4){
+        const splash=actorEvent('land',a,a.x+a.face*65,a.y-5,4);
+        burst(splash,'crystal',preset.burst,1.12);
+        burst(splash,'drop',Math.ceil(preset.burst*.85),1.03);
+        ring(splash,true);
+      }
+      return;
+    }
     if(shot.bear){
       if(!state.horn && shot.age>=horn){
         state.horn=true;
@@ -366,7 +384,7 @@ const arenaFX = (()=>{
         if((sprint || a.kind===15 && a.action>0) && moving && presets[settings.quality].trail>1 && !reduced.matches && clock-state.ghost>.046){
           const sprite=options.sprite?.(a);
           if(sprite?.complete && sprite.naturalWidth || typeof sprite==='string' || Array.isArray(sprite)){
-            Object.assign(ghosts[ghostIndex++%ghosts.length],{sprite,x:a.x,y:a.y,face:a.face,life:.19,total:.19});
+            Object.assign(ghosts[ghostIndex++%ghosts.length],{sprite,kind:a.kind,x:a.x,y:a.y,face:a.face,life:.19,total:.19});
             state.ghost=clock;
           }
         }
@@ -472,7 +490,8 @@ const arenaFX = (()=>{
       }
       if(Array.isArray(g.sprite)){
         ctx.save();ctx.globalAlpha=.18*g.life/g.total;
-        maykimAnimation.draw(ctx,g,g.sprite);ctx.restore();continue;
+        const animation=g.kind===1 ? milkAnimation : maykimAnimation;
+        animation.draw(ctx,g,g.sprite);ctx.restore();continue;
       }
       const w=Math.min(133,148*g.sprite.naturalWidth/g.sprite.naturalHeight);
       ctx.save();ctx.globalAlpha=.16*g.life/g.total;ctx.translate(g.x,g.y);ctx.scale(g.face,1);
@@ -487,11 +506,11 @@ const arenaFX = (()=>{
       ctx.beginPath();ctx.ellipse(a.x,a.y+3,38+pace*8,7+pace*3,0,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
     const pedro=a.kind===0 && typeof pedroAnimation!=='undefined';
-    const attack=pedro ? pedroAnimation.visualAttack(a) : a.kind===2 ? a.v2?.contactPose ?? a.v2?.attack : a.v2?.attack;
+    const attack=pedro ? pedroAnimation.visualAttack(a) : a.v2?.contactPose ?? a.v2?.attack;
     const data=definitions?.[attack?.name];
     const landmarks=a.i<2 && attackLandmarks(a,attack);
     if(landmarks && data){limbTrace(ctx,a,attack,data,landmarks);return;}
-    if((pedro || a.kind===2) && a.i<2)tracks[a.i].id=null;
+    if((pedro || a.kind===1 || a.kind===2) && a.i<2)tracks[a.i].id=null;
     if(!data)return;
     const age=attack.age-attack.startup;
     if(age<-3 || age>data.active+Math.min(6,attack.recovery))return;
@@ -514,7 +533,7 @@ const arenaFX = (()=>{
     if(!a.hp || a.stun || a.v2?.cinematic || settings.quality==='low' || reduced.matches)return;
     const m=a.v2?.attack,d=m && definitions[m.name];
     let amount=0;
-    if((d?.level===3 || a.kind===2 && (maykimMoves[m?.directional] || bearMoves[m?.directional])) && m.age<m.startup)amount=smooth((m.age/m.startup-.47)/.53);
+    if((d?.level===3 || a.kind===1 && milkMoves[m?.directional] || a.kind===2 && (maykimMoves[m?.directional] || bearMoves[m?.directional])) && m.age<m.startup)amount=smooth((m.age/m.startup-.47)/.53);
     else if(a.charge>0)amount=.38;
     else if(!m && a.action>0 && a.specialsInProgress?.some(Boolean))amount=smooth(((a.actionDuration-a.action)/.28))*
       (1-smooth((a.actionDuration-a.action-.20)/.19));

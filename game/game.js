@@ -1130,6 +1130,7 @@ function paintConfirmation(player) {
       loadSpecialHD(kind);
       loadBasicArt(kind);
       if(kind===0 && typeof pedroAnimation!=='undefined')pedroAnimation.warm();
+      if(kind===1)milkAnimation.warm();
       if(kind===2){maykimAnimation.warm();maykimBearAnimation.warm();}
       championAnimations.warm(kind);
     }
@@ -3347,7 +3348,7 @@ function fighter(a,pressed = keys,quality='high') {
   const cinema=a.v2?.cinematic;
   const shot=cinema?.type==='ultimate' && !(cinema.clash && cinema.age>=combat2.balance.ultimateImpact) ? cinema : null;
   const pilot=a.kind===0 && usesCombat2() && typeof pedroAnimation!=='undefined';
-  const move=pilot ? pedroAnimation.visualAttack(a) : a.kind===2 ? a.v2?.contactPose ?? a.v2?.attack : a.v2?.attack;
+  const move=pilot ? pedroAnimation.visualAttack(a) : a.v2?.contactPose ?? a.v2?.attack;
   const modernPose=!shot && phase!=='end' && usesCombat2() && a.v2 && a.hp && !a.knockedFor && !a.saluteFor && !a.stun && !a.flash && !a.tumble && !a.frozen ? combat2.pose(a,move) : null;
   const guardStep=guard && phase==='fight' && pressed.has(a.keys[0])!==pressed.has(a.keys[1])
     ? Math.abs(Math.sin((last || 0)*.015))*2 : 0;
@@ -3514,8 +3515,10 @@ function fighter(a,pressed = keys,quality='high') {
   const bearFrame=bearForm(a) && maykimBearAnimation.pick(a,state,move,modernPose,ground,now,reduceMotion.matches);
   const grauFrame=a.kind===2 && !bearFrame && (shot ? maykimAnimation.cinematic(shot) : !authored && !special && !hasCast && !a.charge &&
     maykimAnimation.pick(a,state,move,modernPose,ground,reduceMotion.matches));
+  const milkFrame=a.kind===1 && (shot ? ['supreme',milkAnimation.cinematicStage(shot)] :
+    !authored && milkAnimation.pick(a,state,move,modernPose,castElapsed,now,reduceMotion.matches));
   const recoil=pilot ? 0 : fx?.hitReaction(a) ?? 0;
-  const combatPoseTransform=!pilot && !bearFrame && !grauFrame && !authored && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
+  const combatPoseTransform=!pilot && !bearFrame && !grauFrame && !milkFrame && !authored && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
   if(combatPoseTransform){
     ctx.save();
     ctx.translate(a.x,a.y);
@@ -3551,6 +3554,8 @@ function fighter(a,pressed = keys,quality='high') {
     // The transformation uses its own contact and movement poses.
   }else if(grauFrame && maykimAnimation.draw(ctx,a,grauFrame)){
     // Authored poses with a common ground pivot.
+  }else if(milkFrame && milkAnimation.draw(ctx,a,milkFrame)){
+    // Milk Down keeps the cup in the same hand through the animation.
   }else if(!authored && championAnimations.drawCombat(ctx,a,state,modernPose)){
     // This sheet shares the original ground pivot and the active contact still uses the existing attack atlas.
   }else if(pedroFrame && pedroAnimation.draw(ctx,pedroFrame,a.x,pedroResult ? ground : a.y-guardStep,a.face)){
@@ -3793,6 +3798,22 @@ function drawGrauFinish(a,target,quality){
   ctx.restore();
 }
 
+function visibleAttack(a){
+  const attack=a.v2?.contactPose ?? a.v2?.attack;
+  return a.v2?.cinematic || a.charge || attack && attack.age<attack.startup+combat2.definitions[attack.name].active;
+}
+
+function drawCombatants(poses,quality){
+  const [left,right]=poses;
+  const rightKeys=online?.role==='guest' && phase==='fight' ? online.localKeys : keys;
+  const nearMaykim=(left.kind===2 || right.kind===2) && Math.abs(left.x-right.x)<140;
+  if(nearMaykim && (bearForm(right) && !bearForm(left) || visibleAttack(left) && !visibleAttack(right))){
+    fighter(right,rightKeys,quality);fighter(left,keys,quality);
+  }else{
+    fighter(left,keys,quality);fighter(right,rightKeys,quality);
+  }
+}
+
 function hudStatus(actor,i){
   if(actor.kind===7)return 'Evolução '+evolution(actor);
   if(actor.kind===11)return 'Felicidade '+happiness(actor,fighters[1-i]);
@@ -3895,6 +3916,10 @@ function frame(now) {
     sprite:a=>{const key=a.kind===0 && typeof pedroAnimation!=='undefined' && pedroAnimation.lastPose(a);
       if(key)return key;
       if(bearForm(a))return null;
+      if(a.kind===1 && a.v2?.dash && !a.v2.escape){
+        const pose=milkAnimation.pick(a,'run',null,null,0,now,false);
+        if(pose && milkAnimation.ready(pose))return pose;
+      }
       if(a.kind===2 && a.v2?.dash && !a.charge && !a.v2.escape){
         const pose=maykimAnimation.pick(a,'run',null,null,ground,false);
         if(pose && maykimAnimation.ready(pose))return pose;
@@ -3918,7 +3943,8 @@ function frame(now) {
     drawGrauFinish(a,poses[1-a.i],quality);
   }
   if(phase==='fight' && usesCombat2())for(const a of poses)fx?.anticipation(ctx,a,combat2.definitions);
-  for(let i=0;i<poses.length;i++)fighter(poses[i],i===1 && online?.role==='guest' && phase==='fight' ? online.localKeys : keys,quality);
+  drawCombatants(poses,quality);
+  for(const a of poses)if(a.kind===1)milkAnimation.wave(ctx,a,quality,reduceMotion.matches);
   drawEffects('front');
   fx?.projectiles(ctx,effects,effectPosition,actors);
   if(phase==='fight')for(const a of poses)fx?.trace(ctx,a,usesCombat2() ? combat2.definitions : null);
