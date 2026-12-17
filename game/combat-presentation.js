@@ -256,7 +256,7 @@ const combatPresentation = (() => {
       const height=5,top=y-11;
       rect(ctx,x,top,w,height,'#48192e');
       stripe(ctx,x,top,w,height,ratio(actor.v2.bear*100/maykimBear.duration),i,maykimBear.color);
-      type(ctx,'URSÃO SUPREMO · '+Math.ceil(actor.v2.bear*100/maykimBear.duration)+'%',i?x+w:x,top-4,11,'#ffc4dc',i?'right':'left');
+      type(ctx,'URSÃO SUPREMO · '+Math.ceil(actor.v2.bear/60)+' s',i?x+w:x,top-4,11,'#ffc4dc',i?'right':'left');
     }else if(actor.v2){
       const v=actor.v2,config=combat2.balance,meter=v.furyActive ? v.furyActive/config.furyDuration : (v.fury ?? 0)/config.furyMax;
       const width=106,line=i?x+w-width:x,color=actor.kind===2?maykimBear.color:v.furyActive?'#fff3c6':'#edb454';

@@ -25,7 +25,7 @@ A defesa do perfil principal usa Shift esquerdo por padrão. Frente acompanha o 
 
 ## Ursão Supremo
 
-Maykim se transforma automaticamente quando a barra de Fúria chega a 100%. Se estiver no ar, atordoado ou terminando um golpe, a barra cheia aguarda a primeira oportunidade para a transformação. A forma consome toda a Fúria e começa com oito segundos de carga na barra rosa. Acertos recuperam carga até o limite da barra. Cada acerto sofrido gasta carga, com uma perda maior quanto mais dano ele receber. Pelúcia Blindada reduz o dano recebido em 8%. Ao voltar à forma humana, Maykim precisa encher novamente a barra de Fúria.
+Maykim se transforma automaticamente quando a barra de Fúria chega a 100%. Se estiver no ar, atordoado ou terminando um golpe, a barra cheia aguarda a primeira oportunidade para a transformação. A forma consome toda a Fúria e começa com 15 segundos de carga na barra rosa. Cada acerto recupera 0,3 segundo, até o limite de 15 segundos na barra. Sofrer dano afeta apenas a vida, e Pelúcia Blindada reduz esse dano em 8%. Ao voltar à forma humana, Maykim precisa encher novamente a barra de Fúria.
 
 | Golpe | Teclado padrão do P1 | Resultado |
 | --- | --- | --- |

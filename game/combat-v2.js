@@ -924,18 +924,14 @@ const combat2 = (() => {
     if(v.bear>0)return;
     v.bearIntro=0;v.fury=0;v.commands=[];
   }
-  function recordDamage(a,counter,damage){
+  function recordDamage(a,counter){
     const v=a.v2;
     if(bearMode(a)){
-      if(damage>0 && v.cinematic?.type!=='ultimate')
-        v.bear=Math.min(maykimBear.duration,v.bear+maykimBear.hitRefill+damage*maykimBear.hitScale);
+      v.bear=Math.min(maykimBear.duration,v.bear+maykimBear.hitRefill);
       return;
     }
     if(v.furyActive || bearForm(a))return;
     v.fury=Math.min(balance.furyMax,(v.fury || 0)+8+Math.min(4,v.chain)*4+(counter ? 6 : 0));v.furyLast=hostTick;
-  }
-  function recordBearDamage(a,damage){
-    if(damage>0)drainBear(a,maykimBear.hurtDrain+damage*maykimBear.hurtScale);
   }
   function drawDebug(){
     if(!debugEnabled && !window.arenaMoveDemo?.boxes())return;
@@ -1045,6 +1041,6 @@ const combat2 = (() => {
   mount();
   return {start,attach,state,advance,keyboard,release,input,holdsGuard,defending,basic,move,afterMomentum,timers,
     resolve,separate,bodyGap,box,pose,strikeLevel,drawDebug,drawDebugOverlay,definitions,profiles,renderControls,cornerEscape,canBlock,energy,awardContact,
-    padInput,setPaused,isPaused:()=>menu,balance,maxHP,gravity,wall,impact,recordDamage,recordBearDamage,drainBear,perfectGuard,debugContact,profile,ultimateReady,tryUltimate,
+    padInput,setPaused,isPaused:()=>menu,balance,maxHP,gravity,wall,impact,recordDamage,drainBear,perfectGuard,debugContact,profile,ultimateReady,tryUltimate,
     bindings:()=>Object.fromEntries(slotMap(0,true).map((code,index)=>[actions[index],keyLabel(code)])),timings};
 })();

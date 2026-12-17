@@ -130,7 +130,7 @@ const maykimCombos={
 };
 const maykimMomentum={name:'No Embalo',energy:4};
 const maykimBear=Object.freeze({
-  name:'Ursão Supremo',duration:480,intro:22,damageTaken:.92,hitRefill:43,hitScale:3,hurtDrain:32,hurtScale:18,color:'#ff51a5',
+  name:'Ursão Supremo',duration:900,intro:22,damageTaken:.92,hitRefill:18,color:'#ff51a5',
   controls:['punch1','punch2','punch3','kick1','kick2','kick3'],
   basics:{punch1:'bearPaw',punch2:'bearSpin',punch3:'bearCane',kick1:'bearStomp',kick2:'bearBelly',kick3:'bearSweep',sweep:'bearSweep'},
   shortcuts:{special1:'bearSlam',special2:'bearRoll'},

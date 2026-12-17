@@ -88,7 +88,7 @@ const moveGuideCatalog=(()=>{
     const furySeconds=kind===2 ? undefined : combat2.balance.furyDuration/60;
     const furyPower=Math.round((combat2.balance.furyDamage-1)*100);
     const furyDescription=kind===2
-      ? 'A Fúria cheia transforma Maykim automaticamente. Acerte golpes para repor a barra do Ursão. Quanto mais dano receber, mais rápido volta à forma humana.'
+      ? 'A Fúria cheia transforma Maykim automaticamente por '+maykimBear.duration/60+' segundos. Cada acerto recupera '+(maykimBear.hitRefill/60).toLocaleString('pt-BR')+' s de carga. Sofrer dano afeta apenas a vida.'
       : descriptions.fury+' Aumenta o dano dos golpes em '+furyPower+'%'+(kind===0?' e acelera a Investida do Peão.':'.');
     moves.push({id:'fury',name:kind===2?'Fúria do Ursão':kind===0?'Fúria do Rodeio':'Fúria',
       category:'passive',setup:'fury',steps:[],description:furyDescription,duration:furySeconds});
@@ -115,7 +115,7 @@ const moveGuideCatalog=(()=>{
       moves.push({id:'bearShift',name:maykimBear.name,category:'bear',setup:'fury',
         steps:[],description:furyDescription+' Na forma Ursão, use rolamento e ataques de bengala.'});
       moves.push({id:'bearArmor',name:'Pelúcia Blindada',category:'bear',setup:'bearArmor',steps:[],maxFrames:150,
-        demonstration:[],description:'Reduz em '+Math.round((1-maykimBear.damageTaken)*100)+'% o dano recebido. Cada acerto sofrido drena a barra do Ursão.'});
+        demonstration:[],description:'Reduz em '+Math.round((1-maykimBear.damageTaken)*100)+'% o dano recebido.'});
       for(const action of maykimBear.controls){
         const id=maykimBear.basics[action],move=bearMoves[id];
         moves.push({id,name:move.name,category:'bear',setup:'bear',base:move.move,direction:id,

@@ -572,7 +572,7 @@ function hit(a,b,damage,push,stun,grab = false, blanketHit = false, specialSlot 
   damageFighter(b,damage*fury*specialPower*tagTeam.familyMultiplier(a)*pedroPower(a,b)*(a.buff ? 1.45 : 1)*power*sleepPower*sleepDefense*(a.ascended ? 1.35 : 1)*(1+growthBonus)*(a.kind===14 ? (a.baby>0 ? 1.65 : 1.15) : 1),!basic);
   if(earnsEnergy && before>b.hp)combat2.awardContact(a,false,basic.startsWith('v2_') && a.v2?.attack?.repeated);
   if(before>b.hp){
-    if(a.v2){combat2.recordDamage(a,counter,before-b.hp);combat2.impact(impactLevel);combat2.debugContact(a,a.label,before-b.hp);}
+    if(a.v2){combat2.recordDamage(a,counter);combat2.impact(impactLevel);combat2.debugContact(a,a.label,before-b.hp);}
     emitCombatFX(counter ? 'counter' : punish ? 'punish' : 'hit',a,b,impactLevel,specialSlot,move,
       before-b.hp,basic.startsWith('v2_hit_') ? (a.v2?.chain ?? 0)+1 : 0,undefined,point);
   }
@@ -631,7 +631,6 @@ function damageFighter(target,damage,playHurt=false) {
   const multiplier=(target.v2 ? combat2.balance.damage : .55)*(bear ? maykimBear.damageTaken : 1);
   target.hp=Math.max(infiniteTrainingLife() ? 1 : 0,target.hp-damage*multiplier*(target.kind===1 && target.affection>0 ? .85 : 1));
   if(target.hp<before && (target.i===0 || target.i===1))presentation?.damage(target.i);
-  if(bear && target.hp<before)combat2.recordBearDamage(target,before-target.hp);
   if (target.kind===9 && target.hp>0 && target.hp<=orsiAscensionHP && !target.ascended) {
     target.ascended=true;
   }
