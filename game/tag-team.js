@@ -67,7 +67,8 @@ const tagTeam = (() => {
     if (!team?.bench.hp || team.cooldown > 0 || !actor.hp || phase !== 'fight') return false;
     return actor.y === ground && !embrace && !actor.knockedFor && !actor.saluteFor && !actor.stun && !actor.frozen && !actor.tumble && !actor.snare &&
       !actor.asleep && !actor.sleepRecovery && !actor.nap && !actor.bedWalk && !actor.charge && !actor.action &&
-      !actor.recovery && !actor.guardBreak && !actor.v2.block && !actor.v2.attack && !actor.v2.dash && !actor.v2.escape;
+      !actor.recovery && !actor.guardBreak && !actor.v2.block && !actor.v2.attack && !actor.v2.dash && !actor.v2.escape &&
+      !actor.v2.bearIntro && !actor.v2.cinematic?.bear;
   }
 
   function swap(player, forced = false) {
@@ -77,7 +78,7 @@ const tagTeam = (() => {
     for (const name of ['hp','maxHP','guardEnergy','printedTier','tech','orsiStood','ascended','joyClock']) incoming[name] = team.bench[name];
     incoming.cool = [...team.bench.cool];
     incoming.v2 = combat2.state();
-    for(const field of ['fury','furyLast','furyActive','breakerUsed'])if(team.bench.v2?.[field]!==undefined)incoming.v2[field]=team.bench.v2[field];
+    for(const field of ['fury','furyLast','furyActive','breakerUsed','bear'])if(team.bench.v2?.[field]!==undefined)incoming.v2[field]=team.bench.v2[field];
     incoming.v2.crouch = outgoing.v2.crouch;
     incoming.warp = outgoing.warp + 1;
     incoming.netActionId = outgoing.netActionId || 0;
@@ -106,6 +107,7 @@ const tagTeam = (() => {
       team.cooldown = Math.max(0, team.cooldown - dt);
       team.bench.cool = team.bench.cool.map(value => Math.max(0, value - dt));
       if(team.bench.v2?.furyActive>0)team.bench.v2.furyActive=Math.max(0,team.bench.v2.furyActive-dt*60);
+      if(team.bench.v2?.bear>0)team.bench.v2.bear=Math.max(0,team.bench.v2.bear-dt*60);
     });
   }
 

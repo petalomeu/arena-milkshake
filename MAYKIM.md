@@ -1,6 +1,6 @@
 # Maykim do Grau
 
-Maykim acelera e troca de direção mais rápido, avança com dois toques para frente e ameaça o adversário no ar. O guia tem 33 entradas, com a mesma distribuição por categoria do Pedro Berranteiro.
+Maykim acelera e troca de direção mais rápido, avança com dois toques para frente e ameaça o adversário no ar. A forma normal tem 33 entradas, com a mesma distribuição por categoria do Pedro Berranteiro. A aba Ursão Supremo acrescenta os comandos da transformação.
 
 | Golpe | Teclado padrão | Resultado |
 | --- | --- | --- |
@@ -17,23 +17,68 @@ Maykim acelera e troca de direção mais rápido, avança com dois toques para f
 | Giro Aéreo | ↓, frente, Q, pulo, Q, W | Lançamento com dois golpes aéreos. |
 | Chave de Pista | Segure frente + E | Agarrão de perto. O alvo pode escapar com defesa + soco fraco no início da captura. |
 | Descarga do Grau | ↓, trás, D com 100 de energia | Descarga rasteira que lança. |
-| Motor no Vermelho | Segure defesa e pressione F, depois Q com Fúria cheia | Acelera caminhada, arrancada e avanços por 8 segundos. |
+| Fúria do Ursão | Automática com a Fúria cheia | Transforma Maykim no Ursão Supremo. |
 | No Embalo | Passiva do Grau Relâmpago | O acerto concede quatro pontos de energia adicionais. |
 | Grau Supremo | Segure defesa e pressione F + G com 100 de energia | Moto espectral e chute descendente. Pode ser defendido em pé. |
 
 A defesa do perfil principal usa Shift esquerdo por padrão. Frente acompanha o lado do adversário. No controle, volte o analógico ao centro entre os dois toques. O jogo mostra os comandos conforme o remapeamento no guia interativo e na pausa.
 
+## Ursão Supremo
+
+Maykim se transforma automaticamente quando a barra de Fúria chega a 100%. Se estiver no ar, atordoado ou terminando um golpe, a barra cheia aguarda a primeira oportunidade para a transformação. Ela consome a Fúria e dura 20 segundos de combate. O Ursão anda com peso, rola com dois toques de direção, tem um salto mais baixo e usa a bengala para segurar espaço. Pelúcia Blindada reduz o dano recebido em 20% e acrescenta 1,4 ponto de Fúria por ponto de vida perdido. O retrato do campeão muda e a barra rosa mostra o tempo restante.
+
+| Golpe | Teclado padrão do P1 | Resultado |
+| --- | --- | --- |
+| Patada, Patada Giratória, Bengalada | Q, W, E respectivamente | Ataques de mão curta, giro e alcance longo da bengala. |
+| Pisão, Barrigada, Rasteira | A, S, D respectivamente | Impacto baixo, choque de corpo com avanço e ataque que derruba. |
+| Bengalada Suprema | ↓, frente, E ou F | O impacto da bengala derruba os adversários no chão dentro da área. |
+| Rolo Compressor | Frente, frente, W ou G | Avança em forma de bola e empurra o oponente. |
+| Terremoto de Pelúcia | ↓, frente, D | Pequeno salto e queda sentada com impacto nos dois lados. |
+| Tranco de Pelúcia | Q, W, E | A Patada abre a sequência de Barrigada e Bengalada quando acerta. |
+| O Despertar do Ursão | ↓, frente, frente, E ou defesa + F + G | Cena de salto e impacto com a bengala. A forma termina após a cena. |
+
+Frente é sempre a direção do oponente. Com 100 de energia, a forma humana ainda pode usar o Grau Supremo em defesa + F + G. A transformação é decidida pelo anfitrião nas partidas online. Em duplas, o tempo continua diminuindo quando Maykim vai para a reserva.
+
+### Sprites da transformação
+
+Cinco atlas PNG transparentes de 1536 × 1024 somam 30 poses da forma Ursão. A engine mantém pivôs para apoiar as patas no chão, espelha as poses conforme o lado do adversário e desenha as ondas, a poeira e os arcos cor-de-rosa pelo sistema de partículas.
+
+- [Locomoção terrestre](game/frames/2-urso-ground.png) reúne duas guardas em repouso, três passadas e recuo com a bengala.
+- [Rolamento e salto](game/frames/2-urso-air.png) reúne o encolhimento, duas orientações da bola de pelúcia, subida, descida e pouso.
+- [Golpes básicos](game/frames/2-urso-strike.png) reúne os seis contatos dos botões Q/W/E e A/S/D.
+- [Defesa e reação](game/frames/2-urso-react.png) reúne defesa em pé e agachada, recuo de dano, queda, levantar e preparação com a bengala.
+- [Especiais e Ultra](game/frames/2-urso-power.png) reúne bengala levantada, impacto no solo, salto encolhido, queda sentada, concentração e ataque descendente.
+
+A produção usou o ImageGen integrado com a ficha visual enviada e o sprite humano de Maykim como referências. O prompt comum definiu rosto humano visível no capuz, pelúcia rosa, barriga bege, bengala de madeira com anel de latão, vista de três quartos para a direita e seis poses de corpo inteiro por folha, com alfa verdadeiro. As sequências acima foram solicitadas separadamente. Os atlas de golpes e defesa receberam uma edição de fundo para limpar os vãos e contornos.
+
 ## Arte
 
-Os três atlas PNG têm 1920 × 1120, com seis células de 640 × 560 em cada. As poses usam a mesma referência de ancoragem. A arte original dos especiais continua nas duas habilidades originais.
+Os três atlas anteriores têm 1920 × 1120, com seis células de 640 × 560 em cada. Os dois novos atlas PNG têm 1536 × 1024, seis poses cada e pivôs por pose para alinhar os pés. A arte da moto e do caminhão segue nos dois especiais.
 
 - [Movimentação](game/frames/2-maykim-motion.png) reúne preparação, arrancada, passada de corrida, transição, pulo e pouso.
 - [Técnicas](game/frames/2-maykim-techniques.png) reúne preparação, extensão e recuperação do giro e da bicicleta.
 - [Agarrão e finalização](game/frames/2-maykim-finish.png) reúne rasteira, joelhada, captura, preparação, chute descendente e aterrissagem.
+- [Arrancada e contra-ataque](game/frames/2-maykim-footwork.png) acrescenta o primeiro passo com a guarda alta, recuo, freada, preparação do gancho, contato do gancho e soco ascendente. A Subida de Giro passa a exibir esse soco na janela ativa do lançador.
+- [Grau Supremo](game/frames/2-maykim-supreme.png) reúne preparação, arrancada, salto, suspensão, chute descendente e pouso. A animação usa a contagem de frames do supremo. Fumaça de pneu, eletricidade no calcanhar e moedas no pouso usam o pool de VFX da arena.
 
-A ferramenta ImageGen integrada criou as três folhas com referência nas poses originais `2-hd-guard.webp` e `2-hd-idle.webp`. Os encaixes e o alfa foram preparados para os atlas do jogo. As faíscas e os rastros lilases são desenhados pela engine.
+A ferramenta ImageGen integrada criou os novos atlas usando `2-hd-guard.webp` para a aparência e `2-maykim-finish.png` para o estilo e o enquadramento. Os novos PNGs têm transparência nas bordas. O Canvas desenha os rastros elétricos usando pontos de referência das mãos, joelhos e pés, com espelhamento automático pelo lado do adversário. O rastro da arrancada usa a pose do atlas.
+
+## Validação
+
+- As 13 entradas do Ursão foram exercitadas no guia. Tranco de Pelúcia confirmou três impactos. Pelúcia Blindada reduziu um dano de referência de 11 para 8,8 e carregou Fúria. A forma encerrou após 1200 passos fixos. Em duplas, uma troca de cinco segundos devolveu 10 dos 15 segundos restantes ao titular. O encontro entre O Despertar do Ursão e O Último Berrante acertou os dois campeões.
+- Em sala local com Chrome e Edge, o convidado ativou a transformação e O Despertar do Ursão. Os dois lados desenharam o novo atlas, concordaram com 33,55 pontos de dano e voltaram à forma humana no fim da cena.
+- O Chrome confirmou a paridade das 33 entradas em cada categoria do guia e executou 16 demonstrações, incluindo os combos próprios, os dois especiais e o Grau Supremo. Conferi a transparência dos dois atlas e a escolha das poses de arrancada, recuo, freada e lançador.
+- Em uma sala local, o convidado no Edge acionou o Grau Supremo com o Chrome como anfitrião. Os dois navegadores desenharam as seis poses da cena e registraram os mesmos 30,8 pontos de dano. O roteiro antigo de regressão usa a função removida `combat2.selected()`. A verificação da sala usou a interface atual.
 
 ## Prompts de produção
+
+### Arrancada, contra-ataque e Grau Supremo
+
+> Create a runtime sprite atlas for the user's original Arena MilkShake fighter Maykim do Grau. Reference 1 locks exact facial likeness, heavy broad rounded build, short tightly curled hair, dark beard, tan skin, navy tee and small original white chest marking, charcoal trousers and black trainers with white soles. Reference 2 locks realistic painted rendering, camera, and isolated full-body pose layout. Use TRUE transparent alpha. Precisely 3 columns by 2 rows of SIX isolated complete full-body sprites in equal cells, read in row-major order; generous transparent gutters between figures, all footwear and hands completely inside their cells, consistent head size and anatomy. Fighter oriented toward the RIGHT in three-quarter side view. Same balanced studio illumination and clothing throughout. Landscape aspect ratio 3:2. No text, grid, shadows, visual effects, props, background or other people. Output the sheet only.
+
+> Combat footwork and counter atlas. Top row left to right: (1) weight shifts into a low forward guarded stance, lead foot lifted just off ground ready to step and both fists high; (2) retreating guard, sharply leaning back with front foot light and rear leg taking load, hands guarding; (3) braking after a sprint, torso still forward, heel digs in, feet staggered, hands returning to guard. Bottom row left to right: (4) left shoulder recoils back and hands shift to chamber a compact rotating boxing hook; (5) same fighter driving one distinctive bent-arm rightward hook across his chest with the other hand guarding, torso visibly rotated; (6) full upward uppercut rising onto the ball of his rear foot, fist leads above the head and knees extending. Every single pose is anatomically plausible, expressive and unmistakably different. Feet of grounded poses sit at a shared local baseline.
+
+> Supreme move cinematic atlas. Top row left to right: (1) compressed preparation with clenched fists low near waist and bent knees, chin down and fiercely focused; (2) strides to the right with both hands raised forward in a loose motorcycle-handlebar gesture, still running on his feet, entirely alone with no actual object; (3) rightward aerial ascent with body angled diagonally up and both knees tightly tucked, arm guards head. Bottom row: (4) jump apex facing right, one leg chambered high with heel above hip and the hands balancing; (5) fully extended acute diagonal RIGHT and DOWN heel strike toward floor, one leg outstretched visibly downwards with the other knee folded, entire figure airborne and expressive; (6) landing with planted sneakers, deep compressed knees, one fist guarding and opposite hand balanced forward. All six belong to the same continuous acrobatic sequence. Maintain body bulk and clothes. Airborne poses also maintain character anatomy and all limbs inside their individual cells.
 
 ### Movimentação
 

@@ -64,7 +64,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     failure=result='';seen=[];history=[];dirty=true;
     const passive=spec.setup==='passive';
     const defender=['guard','lowGuard','perfect','breaker'].includes(spec.setup);
-    if(kind===2)maykimAnimation.warm();
+    if(kind===2){maykimAnimation.warm();maykimBearAnimation.warm();}
     picks[0]=kind;picks[1]=spec.setup==='airborneTarget' ? 2 : passive&&kind===0 ? 7 : passive&&kind===13 ? 9 : defender || kind===0 ? 4 : 13;
     if(picks[1]===kind)picks[1]=4;
     cpu.active=true;
@@ -74,7 +74,9 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     chooseStage(0);
     reset(false);
     phase='fight';
-    const [a,b]=fighters, gap=Math.max(combat2.bodyGap(a,b)+2,spec.gap ?? 63);
+    const [a,b]=fighters;
+    if(spec.setup==='bear' || spec.setup==='bearArmor')a.v2.bear=maykimBear.duration;
+    const gap=Math.max(combat2.bodyGap(a,b)+2,spec.gap ?? 63);
     a.x=spec.setup==='escape'?71:480-gap/2;
     b.x=a.x+(spec.setup==='escape'?89:gap);
     if(spec.setup==='tablet')b.x=450;
@@ -97,14 +99,19 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     fx?.prepare();
     events=buildEvents(spec).filter(event=>!practice || event.player===1);
     if(spec.setup==='ascension')events.push({frame:20,player:1,token:'punch1',down:true});
+    if(spec.setup==='bearArmor')events.push({frame:20,player:1,token:'punch3',down:true});
     report();
   }
 
   function resolved(a){
     const attack=a.v2.attack;
-    if(spec.id==='fury')return a.v2.furyActive>0;
+    if(spec.id==='fury')return kind===2 ? bearMode(a) : a.v2.furyActive>0;
     if(spec.id==='ascension')return a.ascended;
     if(spec.id==='ultimate')return a.v2.cinematic?.type==='ultimate';
+    if(spec.id==='bearShift')return bearMode(a);
+    if(spec.id==='bearArmor')return a.hp<actorHealth;
+    if(spec.id==='bearUltra')return Boolean(a.v2.cinematic?.bear);
+    if(spec.id==='bearChain')return attack?.combo?.id===spec.id;
     if(spec.id==='signature')return Boolean(attack?.signature && !attack.pedro && !attack.combo);
     if(spec.id==='airCombo' || spec.id==='grauAirCombo')return attack?.air && (a.v2.chain>=2 || impactCount>=2);
     if(spec.category==='combo' && championLinkedCombos[kind]?.[spec.id])return (attack?.pedro ?? attack?.combo)?.id===spec.id;
@@ -134,7 +141,8 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     observer({
       seen:[...seen],history:[...history],score:Math.max(0,startHealth-b.hp),healing:Math.max(0,a.hp-actorHealth),hits:impactCount,energyGained:Math.max(0,a.guardEnergy-initialEnergy),
       result:result || failure,playing,practice,frame:clock,state:{
-        frozen:b.frozen,stun:b.stun,asleep:b.asleep,nap:a.nap,ascended:a.ascended,printed:a.printedTier,fury:a.v2.furyActive,baby:a.baby,cast:a.v2.cinematic?.type ?? ''
+        frozen:b.frozen,stun:b.stun,asleep:b.asleep,nap:a.nap,ascended:a.ascended,printed:a.printedTier,fury:a.v2.furyActive,
+        bear:bearMode(a),baby:a.baby,cast:a.v2.cinematic?.type ?? ''
       }
     });
   }

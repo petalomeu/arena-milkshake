@@ -29,7 +29,7 @@ const combatPresentation = (() => {
   const ratio=n=>clamp(n/100,0,1);
   const lifeRatio=(hp,limit)=>clamp(hp/limit,0,1);
   const rearColors=['#d8806e','#a990eb'];
-  const notices={perfectGuard:'DEFESA PERFEITA',wallBounce:'REBOTE NA PAREDE',breaker:'QUEBRA DE COMBO',airCombo:'COMBO AÉREO',fury:'FÚRIA DO RODEIO',throwEscape:'ESCAPOU DO LAÇO'};
+  const notices={perfectGuard:'DEFESA PERFEITA',wallBounce:'REBOTE NA PAREDE',breaker:'QUEBRA DE COMBO',airCombo:'COMBO AÉREO',fury:'FÚRIA ATIVA',throwEscape:'ESCAPOU DO LAÇO'};
   const font='"Barlow Condensed","Arial Narrow",sans-serif';
 
   function rect(ctx,x,y,w,h,color){
@@ -60,14 +60,14 @@ const combatPresentation = (() => {
     const span=w*clamp(amount,0,1);
     rect(ctx,reverse ? x+w-span : x,y,span,h,color);
   }
-  function portrait(ctx,kind,x,y,size,color){
+  function portrait(ctx,kind,x,y,size,color,bear=false){
     let img=portraits.get(kind);
     if(!img){
       img=new Image();img.src='frames/'+kind+'-portrait.webp';portraits.set(kind,img);
     }
     rect(ctx,x,y,size,size,'#1b1227');
     ctx.save();ctx.beginPath();ctx.rect(x+1,y+1,size-2,size-2);ctx.clip();
-    if(img.complete && img.naturalWidth){
+    if(!(bear && maykimBearAnimation.portrait(ctx,x,y,size)) && img.complete && img.naturalWidth){
       const edge=Math.min(img.naturalWidth,img.naturalHeight);
       ctx.drawImage(img,(img.naturalWidth-edge)/2,(img.naturalHeight-edge)*.17,edge,edge,x,y,size,size);
     }
@@ -88,11 +88,13 @@ const combatPresentation = (() => {
     if(event.type==='cast' || event.type==='finish' || event.intensity>=3)impactAt=clock;
     if(notices[event.type]){
       const notice=notes[event.type==='perfectGuard' ? event.target : event.player];
-      if(notice){notice.label=event.type==='fury' && event.kind===2 ? maykimDrive.name.toUpperCase() : notices[event.type];notice.until=clock+.95;}
+      if(notice){notice.label=event.type==='fury' && event.kind===0 ? 'FÚRIA DO RODEIO' : notices[event.type];notice.until=clock+.95;}
       return;
     }
     if(event.type==='ultimate'){
-      const technique=techniques[event.player];technique.label=championCommandMoves[event.kind]?.[championUltimates[event.kind]]?.name ?? 'Supremo';technique.until=clock+1.3;
+      const technique=techniques[event.player];
+      technique.label=event.bear?bearMoves.bearUltra.name:championCommandMoves[event.kind]?.[championUltimates[event.kind]]?.name ?? 'Supremo';
+      technique.until=clock+1.3;
     }
     if(event.type==='cast'){
       const t=techniques[event.player];
@@ -145,14 +147,14 @@ const combatPresentation = (() => {
         }
         const attack=actor.v2?.attack;
         if(championUltimates[actor.kind] && actor.v2){
-          const ready=actor.guardEnergy>=combat2.balance.ultimateCost && !actor.v2.cinematic;
+          const ready=(bearMode(actor) || actor.guardEnergy>=combat2.balance.ultimateCost) && !actor.v2.cinematic;
           if(ready && !m.supremeReady)m.supremeAt=clock;
           m.supremeReady=ready;
-        }
+        }else m.supremeReady=false;
         if(phase==='fight' && (attack?.directional || attack?.signature || attack?.pedro) && attack.id!==m.attack){
           m.attack=attack.id;techniques[i].label=actor.label;techniques[i].until=clock+.96;
-          if(attack.directional===championUltimates[actor.kind] && actor.v2?.cinematic?.type==='ultimate'){
-            spotlight.at=clock;spotlight.player=i;spotlight.color=characterFXProfiles[actor.kind].primary;
+          if(actor.v2?.cinematic?.type==='ultimate'){
+            spotlight.at=clock;spotlight.player=i;spotlight.color=actor.v2.cinematic.bear?maykimBear.color:characterFXProfiles[actor.kind].primary;
           }
         }
       }
@@ -169,7 +171,8 @@ const combatPresentation = (() => {
     const limit=actor.maxHP ?? 100,layered=limit>100;
     const life=m.kind===actor.kind ? m.life : lifeRatio(actor.hp,limit);
     const critical=actor.hp>0 && actor.hp<=22;
-    portrait(ctx,actor.kind,i?891:edge,16,40,color);
+    const bear=bearForm(actor);
+    portrait(ctx,actor.kind,i?891:edge,16,40,bear?maykimBear.color:color,bear);
     type(ctx,actor.name.toUpperCase(),i?882:78,25,16,color,i?'right':'left',w);
     bevel(ctx,x-2,y-2,w+4,h+4,5);ctx.fillStyle='#231c30';ctx.fill();ctx.lineWidth=1;
     ctx.strokeStyle=critical?'#ee8a7d':color+'8a';ctx.stroke();
@@ -219,7 +222,7 @@ const combatPresentation = (() => {
   }
   function energy(ctx,actor,i,costs,cooldown){
     const x=i?661:edge,y=hudHeight-47,w=270,h=9,color=colors[i],broken=actor.guardBreak>0,m=meters[i];
-    const amount=ratio(actor.guardEnergy);
+    const bear=bearMode(actor),amount=ratio(actor.guardEnergy);
     bevel(ctx,x-2,y-2,w+4,h+4,5);ctx.fillStyle='#171120';ctx.fill();ctx.strokeStyle=broken?'#ff8b7e':color+'80';ctx.stroke();
     ctx.save();bevel(ctx,x,y,w,h,4);ctx.clip();
     const tip=broken?'#f68e7e':'#baf7ff';
@@ -227,9 +230,9 @@ const combatPresentation = (() => {
     stripe(ctx,x,y,w,h,amount,i,fill);
     ctx.restore();
     for(let slot=1;slot<=2;slot++){
-      const cost=actor.v2 ? costs[slot] : 0;
+      const cost=actor.v2 && !bear ? costs[slot] : 0;
       const running=Boolean(actor.specialsInProgress?.[slot]);
-      const ready=actor.cool[slot]<=0 && !running && actor.guardEnergy>=cost;
+      const ready=bear ? !actor.action && !actor.v2.bearIntro : actor.cool[slot]<=0 && !running && actor.guardEnergy>=cost;
       const left=i?x+w-34-(slot-1)*40:x+(slot-1)*40,top=y+13;
       if(m.ready){
         if(ready && m.ready[slot-1]===false)m.readyAt[slot-1]=clock;
@@ -241,7 +244,7 @@ const combatPresentation = (() => {
       ctx.strokeStyle=ready ? color : '#655973';ctx.strokeRect(left+.5,top+.5,33,16);
       powerIcon(ctx,left+(cost?10:17),top+8.5,slot,running?'#e5b5ff':ready?color:'#aa9ab7');
       if(cost)type(ctx,cost,left+24,top+12,11,ready?'#fff0d0':'#baaac7');
-      if(actor.cool[slot]>0){
+      if(!bear && actor.cool[slot]>0){
         const total=cooldown(actor,slot);
         if(total>0)rect(ctx,left,top+16,34*(1-clamp(actor.cool[slot]/total,0,1)),1,color);
       }
@@ -253,12 +256,18 @@ const combatPresentation = (() => {
       ctx.beginPath();ctx.moveTo(at,py-6);ctx.lineTo(at+5,py-2);ctx.lineTo(at+3,py+4);
       ctx.lineTo(at,py+6);ctx.lineTo(at-3,py+4);ctx.lineTo(at-5,py-2);ctx.closePath();ctx.fill();
     }
-    if(championUltimates[actor.kind] && actor.v2){
+    if(bear){
+      const height=5,top=y-11;
+      rect(ctx,x,top,w,height,'#48192e');
+      stripe(ctx,x,top,w,height,ratio(actor.v2.bear*100/maykimBear.duration),i,maykimBear.color);
+      type(ctx,'URSÃO SUPREMO · '+Math.ceil(actor.v2.bear/60)+' s',i?x+w:x,top-4,11,'#ffc4dc',i?'right':'left');
+    }else if(actor.v2){
       const v=actor.v2,config=combat2.balance,meter=v.furyActive ? v.furyActive/config.furyDuration : (v.fury ?? 0)/config.furyMax;
-      const line=i?x+w-74:x;
-      rect(ctx,line,y-7,74,2,'#453049');
-      stripe(ctx,line,y-7,74,2,meter,i,actor.kind===2?'#d8adff':v.furyActive?'#fff3c6':'#edb454');
-      if(v.fury>=config.furyMax || v.furyActive)type(ctx,'FÚRIA',i?x+w:x,y-10,10,'#ffcd7d',i?'right':'left');
+      const width=106,line=i?x+w-width:x,color=actor.kind===2?maykimBear.color:v.furyActive?'#fff3c6':'#edb454';
+      rect(ctx,line,y-8,width,3,'#453049');
+      stripe(ctx,line,y-8,width,3,meter,i,color);
+      const label=v.furyActive ? 'FÚRIA ATIVA' : actor.kind===2 && v.fury>=config.furyMax ? 'URSÃO PRONTO' : 'FÚRIA';
+      type(ctx,label,i?x+w:x,y-11,10,color,i?'right':'left');
       if(m.supremeReady && clock-m.supremeAt<1.35){
         ctx.globalAlpha=clamp((1.35-clock+m.supremeAt)*4,0,1);
         type(ctx,'SUPREMO PRONTO',i?x+20:x+w-20,y+22,11,'#ffe4ac',i?'left':'right');ctx.globalAlpha=1;

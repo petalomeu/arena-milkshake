@@ -4,7 +4,7 @@ const arenaFX = (()=>{
   const presets={low:{cap:72,burst:6,trail:1},medium:{cap:180,burst:12,trail:2},high:{cap:360,burst:20,trail:3},ultra:{cap:640,burst:30,trail:4}};
   const kinds=['spark','dust','ring','heart','crystal','bolt','smoke','coin','wave','cross','ember','drop','star','pixel','grid','quake','shadow','ribbon'];
   const types=new Set(['hit','counter','punish','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard','windup','swing','settle','combo','guardBreak','roundResult',
-    'perfectGuard','wallBounce','breaker','airCombo','fury','rodeo','ultimate','ultimateImpact','throwEscape','knockdownCelebrate']);
+    'perfectGuard','wallBounce','breaker','airCombo','fury','rodeo','ultimate','ultimateImpact','throwEscape','knockdownCelebrate','bearShift','bearGround']);
   const contacts=new Set(['hit','counter','block','whiff','finish']);
   const personalities=new Set(['entry','victory','defeat','taunt','fatigue']);
   const pool=Array.from({length:640},()=>({}));
@@ -20,7 +20,9 @@ const arenaFX = (()=>{
   const phases=['countdown','fight','end'];
   const hitstopScale={off:0,soft:.58,standard:1,strong:1.28};
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
-  const columns=16, tile=48, rows=Math.ceil(kinds.length*32/columns);
+  const bearPalette={primary:maykimBear.color,secondary:'#ffc47c'};
+  const palettes=[...characterFXProfiles,bearPalette];
+  const columns=16, tile=48, rows=Math.ceil(kinds.length*palettes.length*2/columns);
   const settings={quality:'high',flashes:!reduced.matches,shake:!reduced.matches,voices:true,performance:false,hitstop:'standard'};
   try{
     const saved=JSON.parse(localStorage.getItem('arena-combat-fx') || '{}') || {};
@@ -48,7 +50,7 @@ const arenaFX = (()=>{
   function buildAtlas(){
     atlas=document.createElement('canvas');atlas.width=columns*tile;atlas.height=rows*tile;
     const surface=atlas.getContext('2d');
-    characterFXProfiles.forEach((profile,kind)=>[profile.primary,profile.secondary].forEach((color,palette)=>{
+    palettes.forEach((profile,kind)=>[profile.primary,profile.secondary].forEach((color,palette)=>{
       kinds.forEach(shape=>{
         const index=cell(kind,palette,shape);
         surface.save();surface.translate(index%columns*tile+tile/2,Math.floor(index/columns)*tile+tile/2);
@@ -102,11 +104,17 @@ const arenaFX = (()=>{
     if(event.fixed===true)valid.fixed=true;
     if(event.zone==='head' || event.zone==='body' || event.zone==='leg')valid.zone=event.zone;
     if(event.back===true)valid.back=true;
+    if(event.kind===2 && event.bear===true)valid.bear=true;
     if(combo>0)valid.combo=combo;
     if(event.type==='roundResult' && typeof event.perfect==='boolean')valid.perfect=event.perfect;
     return valid;
   }
   function shapeFor(e,p){
+    if(e.bear){
+      if(e.type==='guard' || e.type==='block' || e.type==='perfectGuard')return 'ring';
+      if(e.type==='dash' || e.type==='step' || e.type==='jump' || e.type==='land')return 'dust';
+      return e.type==='bearGround' || e.type==='ultimateImpact' ? 'quake' : 'ribbon';
+    }
     if(e.type==='block' || e.type==='perfectGuard' || e.type==='guard' || e.type==='guardBreak')return p.guard;
     if(e.type==='step')return p.step;
     if(e.type==='land')return p.land;
@@ -116,7 +124,7 @@ const arenaFX = (()=>{
   }
   function burst(e,shape,count,scale=1){
     const cap=Math.floor(presets[settings.quality].cap*budget);
-    const ground=e.type==='land' || e.type==='step';
+    const ground=['land','step','bearGround','bearShift'].includes(e.type);
     for(let i=0;i<count && active<cap;i++){
       const particle=pool[active++];
       const angle=(ground ? Math.PI+random()*Math.PI : random()*Math.PI*2);
@@ -129,14 +137,14 @@ const arenaFX = (()=>{
       particle.life=particle.total=(dust ? .35 : .21)+random()*.27+e.intensity*.032;
       particle.size=(12+random()*(e.intensity*8+8))*scale;
       particle.angle=angle;particle.spin=(random()-.5)*6;
-      const palette=e.slot===2 ? Number(i%3!==0) : Number(i%3===0);
+      const palette=e.kind===2 && shape==='coin' ? 1 : e.slot===2 ? Number(i%3!==0) : Number(i%3===0);
       const fragment=ground && e.type==='land' && i%4===0 ? 'crystal' : i%5===0 && !dust ? 'spark' : shape;
-      particle.cell=cell(e.kind,palette,fragment);
+      particle.cell=cell(e.bear ? characterFXProfiles.length : e.kind,palette,fragment);
     }
     peak=Math.max(peak,active);
   }
   function ring(e,ground=false){
-    const p=characterFXProfiles[e.kind];
+    const p=e.bear ? bearPalette : characterFXProfiles[e.kind];
     const wave=waves[waveIndex++%waves.length];
     Object.assign(wave,{x:e.x,y:e.y,ground,color:e.type==='block' ? p.secondary : p.primary,
       intensity:e.intensity,life:.24+e.intensity*.052,total:.24+e.intensity*.052});
@@ -147,6 +155,16 @@ const arenaFX = (()=>{
     if(e.type==='roundResult')return true;
     const p=characterFXProfiles[e.kind],s=presets[settings.quality];
     const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='punish' || e.type==='finish';
+    if(e.type==='bearShift' || e.type==='bearGround' || e.bear && e.type==='ultimateImpact'){
+      burst(e,'dust',Math.ceil(s.burst*.75),1.12);
+      burst(e,e.type==='bearShift'?'smoke':'quake',s.burst,1.04);
+      ring(e,true);
+      if(e.type!=='bearShift'){
+        screen={...e,power:e.type==='ultimateImpact'?4.8:2.7,at:clock};
+        impactAudio?.(e);
+      }
+      return true;
+    }
     if(e.type==='knockdownCelebrate'){
       burst(e,p.accent,Math.ceil(s.burst*.35),.66);
       return true;
@@ -155,7 +173,7 @@ const arenaFX = (()=>{
       const accent=accents.find(a=>a.life<=0) || accents.reduce((a,b)=>a.life<b.life ? a : b);
       const size=e.type==='ultimateImpact' ? 4 : e.intensity;
       Object.assign(accent,{x:e.x,y:e.y,face:e.face,size,zone:e.zone,critical:e.type==='counter',
-        color:e.kind===0 ? '#ffbd55' : p.primary,life:.11+size*.034,total:.11+size*.034});
+        color:e.bear ? bearPalette.primary : e.kind===0 ? '#ffbd55' : p.primary,life:.11+size*.034,total:.11+size*.034});
     }
     if(['fury','rodeo','ultimateImpact','perfectGuard','wallBounce','breaker','throwEscape'].includes(e.type)){
       const ground=e.type==='fury' || e.type==='ultimateImpact';
@@ -187,8 +205,11 @@ const arenaFX = (()=>{
       burst(e,shape,s.burst,1.13);burst(e,p.accent,Math.floor(s.burst*.65),.75);ring(e,shape==='quake');
       return true;
     }
-    if(hit && s.trail>1)burst(e,p.accent,Math.floor(s.burst*(.18+e.intensity*.07)),.71);
-    if(['land','dash','jump','guard'].includes(e.type) && s.trail>1)burst(e,e.type==='land' ? 'dust' : p.accent,Math.floor(s.burst*.27),.68);
+    if(hit && s.trail>1)burst(e,e.bear?'dust':p.accent,Math.floor(s.burst*(.18+e.intensity*.07)),.71);
+    if(['land','dash','jump','guard'].includes(e.type) && s.trail>1){
+      const smoke=e.kind===2 && (e.type==='dash' || e.type==='land');
+      burst(e,smoke ? 'smoke' : e.type==='land' ? 'dust' : p.accent,Math.floor(s.burst*.27),.68);
+    }
     const mult=e.type==='step' ? .25 : ['jump','guard','whiff'].includes(e.type) ? .42 : e.type==='cast' ? .82 : 1;
     burst(e,shape,Math.floor(s.burst*mult*(.52+e.intensity*.24)),e.type==='step' ? .62 : 1);
     if(['block','finish','tag','land','cast'].includes(e.type) || hit && e.intensity>=3)ring(e,e.type==='land' || shape==='quake');
@@ -223,7 +244,13 @@ const arenaFX = (()=>{
     for(const ghost of ghosts)ghost.life-=dt;
     for(const accent of accents)accent.life-=dt;
   }
-  function actorEvent(type,a,x=a.x,y=a.y,intensity=1){return {type,kind:a.kind,x,y,intensity,face:a.face,player:a.i};}
+  function actorEvent(type,a,x=a.x,y=a.y,intensity=1){return {type,kind:a.kind,x,y,intensity,face:a.face,player:a.i,bear:bearForm(a)};}
+  function attackLandmarks(a,attack){
+    if(a.kind===0 && typeof pedroAnimation!=='undefined')return pedroAnimation.motion(attack);
+    if(bearAttack(attack) && typeof maykimBearAnimation!=='undefined')return maykimBearAnimation.landmarks(attack);
+    if(a.kind===2 && typeof maykimAnimation!=='undefined')return maykimAnimation.landmarks(attack);
+    return null;
+  }
   function observeAttack(a,state,definitions){
     const attack=a.v2?.attack,data=definitions?.[attack?.name];
     if(!data){state.attackId=null;return;}
@@ -236,7 +263,7 @@ const arenaFX = (()=>{
     state.attackStage=stage;
     if(stage>2)return;
     const kick=attack.name.startsWith('kick') || data.low;
-    const hand=a.kind===0 && typeof pedroAnimation!=='undefined' ? pedroAnimation.motion(attack) : null;
+    const hand=attackLandmarks(a,attack);
     const key=stage*2;
     const event={...actorEvent(stage===0 ? 'windup' : stage===1 ? 'swing' : 'settle',
       a,a.x+a.face*(hand ? hand[key] : stage===0 ? 18 : data.reach*.65),a.y+(hand ? hand[key+1] : -(data.low ? 24 : kick ? 70 : 103)),data.level),
@@ -244,15 +271,54 @@ const arenaFX = (()=>{
     emit(event);
     if(stage===1 && attack.signature)emit({...event,type:'combo'});
     if(stage===1 && attack.directional==='stomp')emit({...event,type:'land',y:a.y,intensity:4});
+    if(stage===1 && (bearMoves[attack.directional]?.radial || attack.directional==='bearStomp')){
+      const ground=actorEvent('bearGround',a,a.x+a.face*(attack.directional==='bearQuake'?0:57),a.y,3);
+      emit(ground);combatCue('ground_impact');
+    }
   }
   function observeUltimate(a,state){
     const shot=a.v2?.cinematic,horn=typeof combat2==='undefined' ? 61 : combat2.balance.ultimateHorn;
-    if(shot?.type!=='ultimate'){state.horn=false;return;}
+    if(shot?.type!=='ultimate'){state.horn=false;state.grauStage=-1;state.bearImpact=false;return;}
+    if(shot.bear){
+      if(!state.horn && shot.age>=horn){
+        state.horn=true;
+        emit(actorEvent('bearShift',a,a.x,a.y,3));
+      }
+      if(!state.bearImpact && shot.age>=combat2.balance.ultimateImpact){
+        state.bearImpact=true;
+        const ground=actorEvent('land',a,a.x+a.face*46,a.y+1,4);
+        ring(ground,true);
+        burst(ground,'dust',Math.ceil(presets[settings.quality].burst*.65),1.15);
+      }
+      return;
+    }
+    if(a.kind===2 && typeof maykimAnimation!=='undefined'){
+      const stage=maykimAnimation.cinematicStage(shot);
+      if(state.grauStage===stage)return;
+      state.grauStage=stage;
+      const preset=presets[settings.quality];
+      if(stage===1){
+        const tire=actorEvent('land',a,a.x-a.face*36,a.y,2);
+        burst(tire,'smoke',Math.ceil(preset.burst*.65),.85);
+        burst(tire,'bolt',Math.ceil(preset.burst*.36),.8);
+        ring(tire,true);
+      }
+      if(stage===3){
+        const heel=actorEvent('jump',a,a.x+a.face*84,a.y-142,3);
+        burst(heel,'bolt',Math.ceil(preset.burst*.75),.72);
+      }
+      if(stage===5){
+        const landing=actorEvent('land',a,a.x+a.face*14,a.y,3);
+        burst(landing,'smoke',Math.ceil(preset.burst*.7),.86);
+        if(preset.trail>1)burst(landing,'coin',Math.ceil(preset.burst*.32),.59);
+        ring(landing,true);
+      }
+      return;
+    }
     if(state.horn || shot.age<horn)return;
     state.horn=true;
     const e=actorEvent('cast',a,a.x+a.face*55,a.y-186,3);
-    const p=characterFXProfiles[a.kind];
-    ring(e,false);burst(e,a.kind===2?'bolt':'ember',presets[settings.quality].burst,.78);
+    ring(e,false);burst(e,'ember',presets[settings.quality].burst,.78);
     const hoof=actorEvent('land',a,a.x-a.face*52,a.y,2);
     burst(hoof,'dust',Math.ceil(presets[settings.quality].burst*.7),.76);
   }
@@ -299,7 +365,7 @@ const arenaFX = (()=>{
         if(sprint && !state.sprint)emit(actorEvent('dash',a,a.x-a.face*24,a.y-41,2));
         if((sprint || a.kind===15 && a.action>0) && moving && presets[settings.quality].trail>1 && !reduced.matches && clock-state.ghost>.046){
           const sprite=options.sprite?.(a);
-          if(sprite?.complete && sprite.naturalWidth || typeof sprite==='string'){
+          if(sprite?.complete && sprite.naturalWidth || typeof sprite==='string' || Array.isArray(sprite)){
             Object.assign(ghosts[ghostIndex++%ghosts.length],{sprite,x:a.x,y:a.y,face:a.face,life:.19,total:.19});
             state.ghost=clock;
           }
@@ -390,7 +456,7 @@ const arenaFX = (()=>{
     const dramatic=cinema.type==='finish' || cinema.type==='ultimate';
     ctx.fillStyle=`rgba(8,5,24,${power*(dramatic ? .46 : .17)})`;
     ctx.fillRect(-260,-260,1480,1020);
-    const profile=characterFXProfiles[cinema.kind];
+    const profile=cinema.bear ? bearPalette : characterFXProfiles[cinema.kind];
     const aura=ctx.createRadialGradient(cinema.x,cinema.y,6,cinema.x,cinema.y,145+progress*55);
     aura.addColorStop(0,profile.primary+'77');aura.addColorStop(.55,profile.secondary+'22');aura.addColorStop(1,profile.primary+'00');
     ctx.save();ctx.globalAlpha=power*(settings.flashes ? 1 : .43);
@@ -403,6 +469,10 @@ const arenaFX = (()=>{
       if(typeof g.sprite==='string'){
         ctx.save();ctx.globalAlpha=.19*g.life/g.total;
         pedroAnimation.draw(ctx,g.sprite,g.x,g.y,g.face);ctx.restore();continue;
+      }
+      if(Array.isArray(g.sprite)){
+        ctx.save();ctx.globalAlpha=.18*g.life/g.total;
+        maykimAnimation.draw(ctx,g,g.sprite);ctx.restore();continue;
       }
       const w=Math.min(133,148*g.sprite.naturalWidth/g.sprite.naturalHeight);
       ctx.save();ctx.globalAlpha=.16*g.life/g.total;ctx.translate(g.x,g.y);ctx.scale(g.face,1);
@@ -419,7 +489,7 @@ const arenaFX = (()=>{
     const pedro=a.kind===0 && typeof pedroAnimation!=='undefined';
     const attack=pedro ? pedroAnimation.visualAttack(a) : a.kind===2 ? a.v2?.contactPose ?? a.v2?.attack : a.v2?.attack;
     const data=definitions?.[attack?.name];
-    const landmarks=a.i<2 && (pedro ? pedroAnimation.motion(attack) : a.kind===2 && maykimMoves[attack?.directional]?.landmarks);
+    const landmarks=a.i<2 && attackLandmarks(a,attack);
     if(landmarks && data){limbTrace(ctx,a,attack,data,landmarks);return;}
     if((pedro || a.kind===2) && a.i<2)tracks[a.i].id=null;
     if(!data)return;
@@ -444,12 +514,13 @@ const arenaFX = (()=>{
     if(!a.hp || a.stun || a.v2?.cinematic || settings.quality==='low' || reduced.matches)return;
     const m=a.v2?.attack,d=m && definitions[m.name];
     let amount=0;
-    if((d?.level===3 || a.kind===2 && maykimMoves[m?.directional]) && m.age<m.startup)amount=smooth((m.age/m.startup-.47)/.53);
+    if((d?.level===3 || a.kind===2 && (maykimMoves[m?.directional] || bearMoves[m?.directional])) && m.age<m.startup)amount=smooth((m.age/m.startup-.47)/.53);
     else if(a.charge>0)amount=.38;
     else if(!m && a.action>0 && a.specialsInProgress?.some(Boolean))amount=smooth(((a.actionDuration-a.action)/.28))*
       (1-smooth((a.actionDuration-a.action-.20)/.19));
     if(amount<=0)return;
-    const p=characterFXProfiles[a.kind],x=a.x+a.face*(m?.directional==='charge' ? 2 : 19),y=a.y-(m?.directional==='stomp' ? 32 : 108);
+    const p=bearForm(a) ? bearPalette : characterFXProfiles[a.kind];
+    const x=a.x+a.face*(m?.directional==='charge' ? 2 : 19),y=a.y-(m?.directional==='stomp' ? 32 : 108);
     const r=18+23*amount;
     const heat=ctx.createRadialGradient(x,y,2,x,y,r);
     heat.addColorStop(0,p.primary+'6a');heat.addColorStop(1,p.primary+'00');
@@ -483,11 +554,13 @@ const arenaFX = (()=>{
     Object.assign(s,{id:attack.id,name:attack.name,warp:a.warp,face:a.face,age,x:a.x,y:a.y});
     if(s.count<2 || age< -3 && data.level===1)return;
     const fade=1-smooth((age-data.active)/(end-data.active));
-    const grau=a.kind===2;
+    const bear=bearAttack(attack),grau=a.kind===2 && !bear;
+    const outer=bear?bearPalette.primary:grau?'#ad69ff':'#e6902d';
+    const core=bear?'#ffd6eb':grau?'#f2deff':'#fff1bb';
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     if(data.level>=3 && age<0 && settings.flashes){
       const tip=(s.count-1)*2,charge=(age-start)/(0-start);
-      ctx.globalAlpha=.42*charge;ctx.strokeStyle=grau?'#d5baff':'#ffca75';ctx.lineWidth=.9;
+      ctx.globalAlpha=.42*charge;ctx.strokeStyle=bear?bearPalette.secondary:grau?'#d5baff':'#ffca75';ctx.lineWidth=.9;
       ctx.beginPath();ctx.ellipse(points[tip],points[tip+1],6+charge*9,4+charge*5,-a.face*.32,0,Math.PI*2);ctx.stroke();
     }
     const spaced=budget<.7 || settings.quality==='medium' ? 2 : 1;
@@ -495,8 +568,8 @@ const arenaFX = (()=>{
       const index=j*2,alpha=j/s.count*fade*(age<0 ? .27 : .78);
       const next=Math.min(s.count-1,j+spaced-1)*2;
       ctx.beginPath();ctx.moveTo(points[index-2],points[index-1]);ctx.lineTo(points[next],points[next+1]);
-      ctx.globalAlpha=alpha*.58;ctx.strokeStyle=grau?'#ad69ff':'#e6902d';ctx.lineWidth=4+data.level*2;ctx.stroke();
-      ctx.globalAlpha=alpha;ctx.strokeStyle=grau?'#f2deff':'#fff1bb';ctx.lineWidth=1+data.level*.65;ctx.stroke();
+      ctx.globalAlpha=alpha*.58;ctx.strokeStyle=outer;ctx.lineWidth=4+data.level*2;ctx.stroke();
+      ctx.globalAlpha=alpha;ctx.strokeStyle=core;ctx.lineWidth=1+data.level*.65;ctx.stroke();
     }
     ctx.restore();
   }

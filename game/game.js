@@ -568,7 +568,7 @@ function hit(a,b,damage,push,stun,grab = false, blanketHit = false, specialSlot 
   const sleepPower=a.kind===8 && (b.asleep || b.nap) ? 1.25 : 1;
   const sleepDefense=b.kind===8 && (a.asleep || a.nap) ? .8 : 1;
   const specialPower=specialSlot && usesCombat2() ? championStyles[a.kind].special : 1;
-  const fury=a.kind===0 && a.v2?.furyActive ? combat2.balance.furyDamage : 1;
+  const fury=a.v2?.furyActive>0 ? combat2.balance.furyDamage : 1;
   damageFighter(b,damage*fury*specialPower*tagTeam.familyMultiplier(a)*pedroPower(a,b)*(a.buff ? 1.45 : 1)*power*sleepPower*sleepDefense*(a.ascended ? 1.35 : 1)*(1+growthBonus)*(a.kind===14 ? (a.baby>0 ? 1.65 : 1.15) : 1),!basic);
   if(earnsEnergy && before>b.hp)combat2.awardContact(a,false,basic.startsWith('v2_') && a.v2?.attack?.repeated);
   if(before>b.hp){
@@ -627,9 +627,11 @@ function damageFighter(target,damage,playHurt=false) {
   if (!target.hp || target.knockedFor>0) return;
   if(damage>0 && target.v2)target.guardDelay=1;
   const before=target.hp;
-  const multiplier=target.v2 ? combat2.balance.damage : .55;
+  const bear=bearForm(target);
+  const multiplier=(target.v2 ? combat2.balance.damage : .55)*(bear ? maykimBear.damageTaken : 1);
   target.hp=Math.max(infiniteTrainingLife() ? 1 : 0,target.hp-damage*multiplier*(target.kind===1 && target.affection>0 ? .85 : 1));
   if(target.hp<before && (target.i===0 || target.i===1))presentation?.damage(target.i);
+  if(bear && target.hp<before)combat2.recordBearDamage(target,before-target.hp);
   if (target.kind===9 && target.hp>0 && target.hp<=orsiAscensionHP && !target.ascended) {
     target.ascended=true;
   }
@@ -1127,7 +1129,7 @@ function paintConfirmation(player) {
       loadSpecialHD(kind);
       loadBasicArt(kind);
       if(kind===0 && typeof pedroAnimation!=='undefined')pedroAnimation.warm();
-      if(kind===2 && typeof maykimAnimation!=='undefined')maykimAnimation.warm();
+      if(kind===2){maykimAnimation.warm();maykimBearAnimation.warm();}
       championAnimations.warm(kind);
     }
   }
@@ -1395,10 +1397,14 @@ function chooseCPUPlan(a,b,difficulty,style){
   if(a.y===ground && (incoming || a.kind===15 && gap<145) && Math.random()<difficulty.jump*style.bait){
     cpu.jump=.12;cpu.move=incoming && retreat ? -direction : direction;return 'jump';
   }
-  const useful=cpuSpecialRange(a,b,gap),slots=[style.special,3-style.special].filter(slot=>
-    useful[slot-1] && !a.cool[slot] && !a.specialsInProgress[slot] && (!a.v2 || a.guardEnergy>=combat2.energy.specialCosts[slot]));
+  const bear=bearMode(a);
+  const useful=bear ? [gap<134,gap>125 && gap<270] : cpuSpecialRange(a,b,gap);
+  const slots=[style.special,3-style.special].filter(slot=>
+    useful[slot-1] && (bear || !a.cool[slot] && !a.specialsInProgress[slot] && (!a.v2 || a.guardEnergy>=combat2.energy.specialCosts[slot])));
   if(slots.length && Math.random()<difficulty.special*(.32+style.patience*.44)){
-    attack(a,b,slots[0]);cpu.hold=.13;return 'special';
+    if(bear)combat2.input(a.i,'special'+slots[0],true);
+    else attack(a,b,slots[0]);
+    cpu.hold=.13;return 'special';
   }
   const reach=combat2.definitions[style.poke].reach+42;
   if(near && gap<=reach && Math.random()<difficulty.attack*(1-style.patience*.53)){
@@ -1728,7 +1734,8 @@ function addChampionEffect(kind, actor, slot, x, y) {
 
 function emitCombatFX(type, actor, target, intensity, slot=0, move='punch',damage=0,combo=0,perfect,point) {
   if(!fx || !actor || online?.role==='guest' || !['fight','end'].includes(phase))return;
-  const event=fx.sanitize({type,kind:type==='block' && target ? target.kind : actor.kind,player:actor.i,target:target?.i,
+  const subject=type==='block' && target ? target : actor;
+  const event=fx.sanitize({type,kind:subject.kind,bear:bearForm(subject),player:actor.i,target:target?.i,
     x:point?.x ?? (target ? target.x-actor.face*18 : actor.x+actor.face*(type==='whiff' ? 54 : 20)),
     y:point?.y ?? (target ? target.y-87 : actor.y-75),focusX:actor.x,focusY:actor.y-76,face:actor.face,intensity,slot,move,damage,combo,perfect,
     fixed:Boolean(actor.v2),maxHP:target ? healthLimit(target) : undefined,zone:point?.zone,back:point?.back});
@@ -3483,10 +3490,11 @@ function fighter(a,pressed = keys,quality='high') {
   const signature=modernPose && move?.signature && move.age<=move.startup && !reduceMotion.matches
     ? championAnimations.sample(a.kind,'combo',move.age/move.startup) : null;
   const gesture=signature || ((visibleGesture || state==='idle' && personality?.type==='idle') && !reduceMotion.matches ? personality : null);
-  const grauFrame=a.kind===2 && (shot ? maykimAnimation.cinematic(shot) : !authored && !special && !hasCast && !a.charge &&
+  const bearFrame=bearForm(a) && maykimBearAnimation.pick(a,state,move,modernPose,ground,now,reduceMotion.matches);
+  const grauFrame=a.kind===2 && !bearFrame && (shot ? maykimAnimation.cinematic(shot) : !authored && !special && !hasCast && !a.charge &&
     maykimAnimation.pick(a,state,move,modernPose,ground,reduceMotion.matches));
   const recoil=pilot ? 0 : fx?.hitReaction(a) ?? 0;
-  const combatPoseTransform=!pilot && !grauFrame && !authored && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
+  const combatPoseTransform=!pilot && !bearFrame && !grauFrame && !authored && (recoil || !pedroFrame && (modernPose || a.v2?.dash || a.v2?.escape || gait || gesture));
   if(combatPoseTransform){
     ctx.save();
     ctx.translate(a.x,a.y);
@@ -3518,6 +3526,8 @@ function fighter(a,pressed = keys,quality='high') {
     else{
       ctx.save();ctx.translate(a.x,y);ctx.scale(a.face*.48,.48);ctx.drawImage(propPose,-256,-480);ctx.restore();
     }
+  }else if(bearFrame && maykimBearAnimation.draw(ctx,a,bearFrame)){
+    // The transformation uses its own contact and movement poses.
   }else if(grauFrame && maykimAnimation.draw(ctx,a,grauFrame)){
     // Authored poses with a common ground pivot.
   }else if(!authored && championAnimations.drawCombat(ctx,a,state,modernPose)){
@@ -3738,7 +3748,7 @@ function drawRodeo(a,target){
 }
 
 function drawGrauFinish(a,target,quality){
-  if(a.kind!==2 || (!a.v2?.furyActive && a.v2?.cinematic?.type!=='ultimate'))return;
+  if(a.kind!==2 || bearForm(a) || a.v2?.cinematic?.type!=='ultimate')return;
   const shot=a.v2.cinematic?.type==='ultimate' ? a.v2.cinematic : null;
   const light=ctx.createRadialGradient(a.x,a.y-90,18,a.x,a.y-90,146);
   light.addColorStop(0,'#e5b8ff63');light.addColorStop(.55,'#9962ff38');light.addColorStop(1,'#8f6bff00');
@@ -3863,6 +3873,11 @@ function frame(now) {
   fx?.observe(actors,phase,ground,{winner,moves:combat2.definitions,infiniteLife:infiniteTrainingLife(),guarding:actors.map((actor,i)=>isDefending(actor,i===1 && online?.role==='guest' ? online.localKeys : keys)),
     sprite:a=>{const key=a.kind===0 && typeof pedroAnimation!=='undefined' && pedroAnimation.lastPose(a);
       if(key)return key;
+      if(bearForm(a))return null;
+      if(a.kind===2 && a.v2?.dash && !a.charge && !a.v2.escape){
+        const pose=maykimAnimation.pick(a,'run',null,null,ground,false);
+        if(pose && maykimAnimation.ready(pose))return pose;
+      }
       const frames=sprites[a.kind][a.action ? 'punch' : 'run'];return frames?.[Math.floor(now/74)%frames.length];}});
   ctx.save();
   const view=fx?.camera(ctx,actors,ground,Math.min(.1,frameElapsed),demo?1.38:1) ?? fallbackView;
@@ -4192,12 +4207,12 @@ function reconcileGuestVisual(previous,ack=0) {
 }
 
 function predictGuestMotion(a,action,down,seq){
-  if(!a?.v2 || a.stun || a.frozen || a.guardBreak || a.tumble || a.knockedFor || a.saluteFor || a.v2.cinematic || a.snare || a.asleep || embrace)return;
-  const now=performance.now(),p=combat2.profiles[a.kind],paint=online.combatPaint || a;
+  if(!a?.v2 || a.stun || a.frozen || a.guardBreak || a.tumble || a.knockedFor || a.saluteFor || a.v2.cinematic || a.v2.bearIntro || a.snare || a.asleep || embrace)return;
+  const now=performance.now(),p=combat2.profile(a),paint=online.combatPaint || a;
   if(action==='jump' && !a.action && !a.charge && !a.v2.attack && !a.v2.dash && !online.localKeys.has(a.keys[3])){
     const pending=online.motionPreview;
     const jumps=pending?.kind==='jump'?pending.jumps:a.v2.jumps;
-    if(down && (paint.y>=ground || jumps===1)){
+    if(down && (paint.y>=ground || jumps===1 && !bearMode(a))){
       const grounded=paint.y>=ground;
       online.motionPreview={kind:'jump',seq,startedAt:now,y:paint.y,vy:-(grounded?p.jumpHeight:p.airJump+275),jumps:grounded?1:2};
     }else if(!down && pending?.kind==='jump' && pending.jumps===1){
@@ -4246,7 +4261,7 @@ function advanceRemoteVisual(dt){
   const a=fighters[0];
   const elapsed=Math.min(.05,Math.max(0,(performance.now()-(online.stateReceivedAt || performance.now()))/1000));
   const v=a.v2;
-  const speed=a.charge?a.face*800:v?.dash?v.direction*combat2.profiles[a.kind].dash:v?.move || 0;
+  const speed=a.charge?a.face*800:v?.dash?v.direction*combat2.profile(a).dash:v?.move || 0;
   const targetX=Math.max(55,Math.min(905,a.x+(speed+a.vx)*elapsed));
   const targetY=a.y<ground?Math.min(ground,a.y+a.vy*elapsed+650*elapsed*elapsed):ground;
   let paint=online.remotePaint;
@@ -4270,24 +4285,23 @@ function advanceGuestVisual(dt) {
     if(!paint || confirmed.stun || confirmed.frozen || embrace || Math.abs(paint.x-confirmed.x)>95){
       online.combatPaint=paint={x:confirmed.x,y:confirmed.y};
     }else{
-      const p=combat2.profiles[confirmed.kind];
+      const p=combat2.profile(confirmed);
       const direction=Number(pressed.has(confirmed.keys[1]))-Number(pressed.has(confirmed.keys[0]));
       const guarding=pressed.has(confirmed.keys[3]);
-      const walking=!(confirmed.action || preview || confirmed.v2.dash || confirmed.v2.escape || confirmed.charge || confirmed.v2.crouch || confirmed.asleep);
+      const walking=!(confirmed.action || preview || confirmed.v2.dash || confirmed.v2.escape || confirmed.charge || confirmed.v2.crouch || confirmed.v2.bearIntro || confirmed.asleep);
       const lead=Math.min(.12,(online.lead ?? .04)+(performance.now()-(online.stateReceivedAt || performance.now()))/1000);
       const motion=online.motionPreview;
-      const drive=confirmed.kind===2 && confirmed.v2.furyActive>0 ? maykimDrive : null;
       const attack=confirmed.v2.attack;
       const advance=attack?.signature || championCommandMoves[confirmed.kind]?.[attack?.directional]?.advance;
-      let desired=confirmed.x+(walking ? direction*Math.min(45,p.walk*(drive?.walk ?? 1)*lead*(guarding ? .44 : 1))
-        : confirmed.v2.dash ? confirmed.v2.direction*p.dash*(drive?.dash ?? 1)*lead : advance ? confirmed.v2.move*lead : 0);
+      let desired=confirmed.x+(walking ? direction*Math.min(45,p.walk*lead*(guarding ? .44 : 1))
+        : confirmed.v2.dash ? confirmed.v2.direction*p.dash*lead : advance ? confirmed.v2.move*lead : 0);
       let desiredY=confirmed.y<ground?Math.min(ground,confirmed.y+confirmed.vy*lead+650*lead*lead):ground;
       if(motion?.kind==='jump'){
         const t=(performance.now()-motion.startedAt)/1000;
         desiredY=Math.min(ground,motion.y+motion.vy*t+650*t*t);
       }else if(motion?.kind==='dash'){
         const t=Math.min(motion.duration,(performance.now()-motion.startedAt)/1000);
-        desired=motion.x+motion.direction*p.dash*(drive?.dash ?? 1)*t*(motion.direction===confirmed.face?1:.88);
+        desired=motion.x+motion.direction*p.dash*t*(motion.direction===confirmed.face?1:.88);
       }
       if(!direction && online.pendingInputs.some(input=>['left','right'].includes(input.code)))desired=paint.x;
       const separation=combat2.bodyGap({...confirmed,y:desiredY},opponent);

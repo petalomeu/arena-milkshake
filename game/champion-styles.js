@@ -102,7 +102,7 @@ const maykimMoves = {
     damage:10,push:173,reach:82,center:129,start:9,recover:17,upper:true,gap:67,description:'Recolha o corpo e contra-ataque com um gancho curto.'},
   grauLow:{name:'Rasteira de Garagem',category:'directional',stance:'crouch',move:'kick1',art:'sweep',
     damage:8,push:119,reach:88,center:24,start:8,recover:16,low:true,gap:70,description:'Ataque baixo que precisa ser defendido agachado.'},
-  grauLift:{name:'Subida de Giro',category:'directional',command:['crouch','forward','punch1'],move:'punch2',art:'knee',
+  grauLift:{name:'Subida de Giro',category:'directional',command:['crouch','forward','punch1'],move:'punch2',art:'lift',
     damage:11,push:75,reach:85,center:113,start:10,recover:20,launch:415,upper:true,follow:true,jumpCancel:true,gap:68,
     description:'Lança o adversário. Pule após o impacto para segui-lo no ar.'},
   grauBrake:{name:'Freio de Mão',category:'directional',command:['kick2','back','punch2'],opener:'kick2',move:'punch2',art:'hook',
@@ -128,7 +128,40 @@ const maykimCombos={
     {move:'kick3',art:'spin',damage:17,push:252,reach:112,center:122}
   ]}
 };
-const maykimDrive={name:'Motor no Vermelho',passive:'No Embalo',energy:4,walk:1.09,accel:1.16,dash:1.12};
+const maykimMomentum={name:'No Embalo',energy:4};
+const maykimBear=Object.freeze({
+  name:'Ursão Supremo',duration:1200,intro:22,damageTaken:.80,color:'#ff51a5',
+  controls:['punch1','punch2','punch3','kick1','kick2','kick3'],
+  basics:{punch1:'bearPaw',punch2:'bearSpin',punch3:'bearCane',kick1:'bearStomp',kick2:'bearBelly',kick3:'bearSweep',sweep:'bearSweep'},
+  shortcuts:{special1:'bearSlam',special2:'bearRoll'},
+  profile:{walk:152,accel:1260,brake:1920,dash:495,dashLength:14,jumpHeight:410,airJump:0,air:.49,
+    width:46,height:148,range:1,force:1.20,recovery:1.15}
+});
+const bearMoves={
+  bearPaw:{name:'Patada',move:'punch1',art:'paw',damage:6,push:68,reach:83,center:113,start:7,recover:13},
+  bearSpin:{name:'Patada Giratória',move:'punch2',art:'spin',damage:10,push:119,reach:101,center:104,start:11,recover:19},
+  bearCane:{name:'Bengalada',move:'punch3',art:'cane',damage:15,push:230,reach:135,center:115,start:15,recover:25},
+  bearStomp:{name:'Pisão',move:'kick1',art:'stomp',damage:9,push:128,reach:92,center:24,start:10,recover:19,low:true},
+  bearBelly:{name:'Barrigada',move:'kick2',art:'belly',damage:12,push:187,reach:91,center:86,start:11,recover:23,advance:330,upper:true},
+  bearSweep:{name:'Rasteira do Ursão',move:'kick3',art:'sweep',damage:14,push:201,reach:114,center:27,start:14,recover:25,low:true,knockdown:true},
+  bearSlam:{name:'Bengalada Suprema',move:'punch3',art:'slam',command:['crouch','forward','punch3'],damage:24,push:278,
+    reach:130,center:29,start:19,recover:29,low:true,radial:130,knockdown:true,gap:108},
+  bearRoll:{name:'Rolo Compressor',move:'kick2',art:'roll',command:['forward','forward','punch2'],damage:19,push:255,
+    reach:112,center:61,start:11,recover:24,advance:690,dashCancel:true,upper:true,gap:148},
+  bearQuake:{name:'Terremoto de Pelúcia',move:'kick3',art:'quake',command:['crouch','forward','kick3'],damage:25,push:254,
+    reach:148,center:30,start:25,recover:34,radial:148,hop:224,low:true,knockdown:true,gap:110},
+  bearUltra:{name:'O Despertar do Ursão',move:'kick3',art:'ultra',command:['crouch','forward','forward','punch3'],damage:61,
+    push:390,reach:168,center:32,start:20,recover:36,radial:168,low:true,dashCancel:true,knockup:310,gap:116}
+};
+const bearCombos={
+  bearChain:{name:'Tranco de Pelúcia',command:['punch1','punch2','punch3'],gap:108,hits:[
+    {...bearMoves.bearBelly,push:80,reach:118,start:8},
+    {...bearMoves.bearCane,reach:147,start:12}
+  ]}
+};
+const bearMode=a=>a?.kind===2 && a.v2?.bear>0;
+const bearAttack=attack=>Boolean(bearMoves[attack?.directional] || bearCombos[attack?.combo?.id]);
+const bearForm=a=>a?.kind===2 && (bearMode(a) || a.v2?.cinematic?.bear || bearAttack(a.v2?.attack));
 const championCommandMoves={0:pedroDirectional,2:maykimMoves};
 const championLinkedCombos={0:pedroCombos,2:maykimCombos};
 const championUltimates={0:'ultimate',2:'grauUltimate'};

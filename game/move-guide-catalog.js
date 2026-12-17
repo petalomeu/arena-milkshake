@@ -4,7 +4,7 @@ const moveGuideCatalog=(()=>{
   const categories=[
     ['basic','Básicos'],['directional','Direcionais'],['combo','Combos'],['special','Especiais'],
     ['super','Super especiais'],['ultimate','Supremos'],['grab','Agarrões'],['passive','Passivas e formas'],
-    ['defense','Defesa']
+    ['defense','Defesa'],['bear','Ursão Supremo']
   ];
   const tap=(...actions)=>({actions});
   const hold=(...actions)=>({actions,hold:true});
@@ -17,7 +17,7 @@ const moveGuideCatalog=(()=>{
     signature:'O chute forte precisa acertar. Use frente e soco fraco durante a abertura.',
     grab:'Segure frente e pressione soco forte. O adversário pode escapar com defesa e soco fraco no início do laço.',
     ultimate:'Começa ao aceitar o comando. Pode errar fora do alcance ou ser defendido com guarda baixa.',
-    fury:'Exige Fúria cheia. Aumenta o poder de Pedro e a velocidade da Investida do Peão.',
+    fury:'Ativa automaticamente com a barra de Fúria cheia.',
     guard:'Mantenha a defesa para bloquear um golpe em pé.',
     lowGuard:'Agache e mantenha a defesa para bloquear um ataque baixo.',
     perfect:'Pressione a defesa nos últimos frames antes do contato.',
@@ -64,12 +64,9 @@ const moveGuideCatalog=(()=>{
       moves.push({id:'grauAirCombo',name:'Giro Aéreo',category:'combo',gap:68,
         steps:[...sequence(maykimMoves.grauLift.command),hold('jump'),tap('punch1'),tap('punch2')],
         times:[20,25,30,49,56,64],description:'Lance com Subida de Giro e siga com dois socos no ar.'});
-      moves.push({id:'fury',name:maykimDrive.name,category:'passive',setup:'fury',
-        steps:[hold('guard'),tap('special1'),tap('punch1')],duration:combat2.balance.furyDuration/60,
-        description:'Com Fúria cheia, ative para acelerar a corrida, a arrancada e os avanços dos golpes.'});
-      moves.push({id:'grauMomentum',name:maykimDrive.passive,category:'passive',steps:[],setup:'grauMomentum',
+      moves.push({id:'grauMomentum',name:maykimMomentum.name,category:'passive',steps:[],setup:'grauMomentum',
         demonstration:sequence(maykimMoves.grauRush.command),gap:maykimMoves.grauRush.gap,
-        description:'Acertar Grau Relâmpago concede '+maykimDrive.energy+' de energia adicional.'});
+        description:'Acertar Grau Relâmpago concede '+maykimMomentum.energy+' de energia adicional.'});
     }
     if(kind===0){
       for(const [id,combo] of Object.entries(pedroCombos)){
@@ -87,10 +84,14 @@ const moveGuideCatalog=(()=>{
       moves.push({id:'airCombo',name:'Chifre de Touro · continuação aérea',category:'combo',gap:65,
         steps:[...sequence(pedroDirectional.hornLift.command),hold('jump'),tap('punch1'),tap('punch2')],
         times:[20,25,30,49,56,64],description:'Lance com Chifre de Touro e pule após os frames ativos para continuar no ar.'});
-      moves.push({id:'fury',name:'Fúria do Rodeio',category:'passive',setup:'fury',
-        steps:[hold('guard'),tap('special1'),tap('punch1')],description:descriptions.fury,
-        duration:combat2.balance.furyDuration/60});
     }
+    const furySeconds=(kind===2 ? maykimBear.duration : combat2.balance.furyDuration)/60;
+    const furyPower=Math.round((combat2.balance.furyDamage-1)*100);
+    const furyDescription=kind===2
+      ? 'Quando a Fúria enche, transforme-se automaticamente no Ursão Supremo assim que puder mudar de forma.'
+      : descriptions.fury+' Aumenta o dano dos golpes em '+furyPower+'%'+(kind===0?' e acelera a Investida do Peão.':'.');
+    moves.push({id:'fury',name:kind===2?'Fúria do Ursão':kind===0?'Fúria do Rodeio':'Fúria',
+      category:'passive',setup:'fury',steps:[],description:furyDescription,duration:furySeconds});
     const supreme=championCommandMoves[kind]?.[championUltimates[kind]];
     if(supreme)moves.push({id:'ultimate',name:supreme.name,category:'ultimate',direction:championUltimates[kind],
       steps:[hold('guard'),tap('special1','special2')],gap:supreme.gap ?? 78,cost:combat2.balance.ultimateCost,
@@ -110,17 +111,41 @@ const moveGuideCatalog=(()=>{
       {id:'breaker',name:'Quebra de combo',category:'defense',steps:[hold('guard'),tap('jump')],setup:'breaker',
         cost:combat2.balance.breakerCost,maxFrames:190}
     );
+    if(kind===2){
+      moves.push({id:'bearShift',name:maykimBear.name,category:'bear',setup:'fury',duration:furySeconds,
+        steps:[],description:furyDescription+' Na forma Ursão, use rolamento e ataques de bengala.'});
+      moves.push({id:'bearArmor',name:'Pelúcia Blindada',category:'bear',setup:'bearArmor',steps:[],maxFrames:150,
+        demonstration:[],description:'Reduz em 20% o dano recebido. O dano sofrido alimenta a barra de Fúria.'});
+      for(const action of maykimBear.controls){
+        const id=maykimBear.basics[action],move=bearMoves[id];
+        moves.push({id,name:move.name,category:'bear',setup:'bear',base:move.move,direction:id,
+          steps:[tap(action)],gap:move.gap,description:'Disponível na forma Ursão Supremo.'});
+      }
+      for(const id of ['bearSlam','bearRoll','bearQuake','bearUltra']){
+        const move=bearMoves[id];
+        moves.push({id,name:move.name,category:'bear',setup:'bear',base:move.move,direction:id,steps:sequence(move.command),
+          gap:move.gap,maxFrames:id==='bearUltra'?310:undefined,description:{
+            bearSlam:'Bate a bengala no chão e derruba em volta. Também sai com Especial 1.',
+            bearRoll:'Enrola a pelúcia, avança e empurra o adversário. Também sai com Especial 2.',
+            bearQuake:'Salta e cai sentado, atingindo oponentes no chão dos dois lados.',
+            bearUltra:'Finca a bengala, salta e atinge em área. Encerra a transformação após a cena.'
+          }[id]});
+      }
+      const combo=bearCombos.bearChain;
+      moves.push({id:'bearChain',name:combo.name,category:'bear',setup:'bear',steps:sequence(combo.command),gap:combo.gap,
+        description:'Confirme a Patada para ligar a Barrigada e a Bengalada.'});
+    }
     return moves;
   }
   function technical(kind,move){
-    const unique=championCommandMoves[kind]?.[move.direction];
+    const unique=championCommandMoves[kind]?.[move.direction] ?? bearMoves[move.direction];
     const data=combat2.definitions[move.base];
     const result=[];
     if(move.cost!==undefined)result.push('Energia '+move.cost);
     if(move.duration)result.push('Duração '+move.duration.toLocaleString('pt-BR')+' s');
     if(move.setup==='perfect')result.push('Janela de defesa perfeita '+combat2.balance.perfectGuard+' f');
     if(move.slot)result.push('Recarga '+cooldownFor({kind},move.slot).toLocaleString('pt-BR')+' s');
-    if(move.id==='ultimate')result.push('Impacto no quadro '+combat2.balance.ultimateImpact,'Cena '+combat2.balance.ultimateTime+' f');
+    if(move.id==='ultimate' || move.id==='bearUltra')result.push('Impacto no quadro '+combat2.balance.ultimateImpact,'Cena '+combat2.balance.ultimateTime+' f');
     if(data){
       const timing=combat2.timings({kind},move.base);
       result.push('Dano base '+(unique?.damage ?? data.damage),'Alcance base '+(unique?.reach ?? data.reach),

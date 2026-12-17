@@ -18,7 +18,7 @@ Pedro joga perto, alternando investidas que iniciam pressão, chutes que empurra
 | Trovão da Roça | ↓ → trás → D com 100 de energia | Pisada e onda de impacto do supremo anterior, agora acessível por uma sequência própria. |
 | Matador de Onça | F | Especial original. |
 | Foon | G | Especial original. |
-| Fúria do Rodeio | Com Fúria cheia, segure a defesa e pressione F → Q | Aura e poeira durante 8 segundos. Dano ×1,10 e velocidade da investida ×1,12. |
+| Fúria do Rodeio | Ativa automaticamente com 100% de Fúria | Aura e poeira durante 8 segundos. Dano ×1,10 e velocidade da investida ×1,12. |
 | O Último Berrante | Com 100 de energia, segure a defesa e pressione F + G | A cena de 3,8 segundos começa ao aceitar o comando. Fora de um choque de supremos, o dano depende do alcance e pode ser defendido com guarda agachada. |
 
 Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repetir uma direção. No Coice de Boi, o soco inicial precisa conectar. Os três combos antigos também exigem confirmar a abertura. No controle, use as ações equivalentes. No PlayStation, o supremo continua usando um botão traseiro com Quadrado e Triângulo. O hitstop usa a pausa da simulação compartilhada.
