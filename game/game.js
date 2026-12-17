@@ -3960,7 +3960,7 @@ function frame(now) {
   drawCombatants(poses,quality);
   for(const a of poses)if(a.kind===1){
     milkAnimation.wave(ctx,a,quality,reduceMotion.matches);
-    if(!a.v2?.cinematic && phase==='fight')milkAnimation.attackFX(ctx,a,a.v2?.contactPose ?? a.v2?.attack);
+    if(!a.v2?.cinematic && phase==='fight')milkAnimation.attackFX(ctx,a,a.v2?.contactPose ?? a.v2?.attack,quality,reduceMotion.matches);
   }
   drawEffects('front');
   fx?.projectiles(ctx,effects,effectPosition,actors);

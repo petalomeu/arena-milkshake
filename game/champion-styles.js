@@ -118,17 +118,20 @@ const milkMoves={
     low:true,start:20,recover:35,knockup:290,gap:105,description:'Uma onda de milkshake gelado se quebra em cristais. Defenda agachado para bloquear.'}
 };
 const milkCombos={
-  milkPressure:{name:'Pressão de Morango',command:['punch1','forward','punch3'],gap:72,hits:[
-    {move:'punch2',art:'palm',damage:11,push:65,reach:94,center:109},
-    {move:'punch3',art:'lift',damage:17,push:173,reach:99,center:110}
+  milkPressure:{name:'Pressão de Morango',command:['punch1','forward','punch3'],gap:72,effectSlot:0,
+    description:'Após a Canudada, Milk avança com o ombro e empurra o adversário com um jato horizontal de morango.',hits:[
+    {move:'punch2',art:'pressureDrive',damage:11,push:65,reach:94,center:109,start:8,advance:475},
+    {move:'punch3',art:'pressureFinish',damage:17,push:173,reach:99,center:110,start:13,recover:25,advance:270}
   ]},
-  milkStraws:{name:'Dois Canudos',command:['punch1','punch1','kick2'],gap:71,hits:[
-    {move:'punch2',art:'palm',damage:10,push:70,reach:98,center:118},
-    {move:'kick2',art:'knee',damage:15,push:201,reach:105,center:90,upper:true}
+  milkStraws:{name:'Dois Canudos',command:['punch1','punch1','kick2'],gap:71,effectSlot:1,
+    description:'Um segundo toque rápido de canudo abre o chute ascendente. Dois rastros espiralados acompanham o lançamento.',hits:[
+    {move:'punch2',art:'doubleFlick',damage:10,push:70,reach:98,center:118,start:5},
+    {move:'kick2',art:'doubleKick',damage:15,push:201,reach:105,center:114,start:8,recover:17,launch:230,upper:true}
   ]},
-  milkLock:{name:'Tranca Gelada',command:['punch2','crouch','kick3'],gap:72,hits:[
-    {move:'kick1',art:'sweep',damage:9,push:65,reach:103,center:29,low:true},
-    {move:'punch3',art:'palm',damage:16,push:159,reach:112,center:102}
+  milkLock:{name:'Tranca Gelada',command:['punch2','crouch','kick3'],gap:72,effectSlot:2,
+    description:'A Copada leva a uma rasteira. Milk bate a palma no piso para erguer cristais. Defenda a finalização agachado.',hits:[
+    {move:'kick1',art:'iceSweep',damage:9,push:65,reach:103,center:29,start:9,low:true},
+    {move:'punch3',art:'iceLock',damage:16,push:159,reach:112,center:32,start:13,recover:23,low:true}
   ]}
 };
 

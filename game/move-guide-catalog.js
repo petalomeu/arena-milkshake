@@ -77,7 +77,7 @@ const moveGuideCatalog=(()=>{
           description:move.grab?descriptions.grab:move.description});
       }
       for(const [id,combo] of Object.entries(milkCombos))moves.push({id,name:combo.name,category:'combo',gap:combo.gap,
-        steps:sequence(combo.command),description:'Acerte a abertura para encadear os outros dois golpes.'});
+        steps:sequence(combo.command),description:combo.description});
       moves.push({id:'milkAirCombo',name:'Granizado Aéreo',category:'combo',gap:68,
         steps:[...sequence(milkMoves.milkLift.command),hold('jump'),tap('punch1'),tap('punch2')],
         times:[20,25,30,45,51,59],description:'Lance com Fonte de Morango e siga com dois golpes no ar.'});

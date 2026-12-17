@@ -4,7 +4,7 @@ const arenaFX = (()=>{
   const presets={low:{cap:72,burst:6,trail:1},medium:{cap:180,burst:12,trail:2},high:{cap:360,burst:20,trail:3},ultra:{cap:640,burst:30,trail:4}};
   const kinds=['spark','dust','ring','heart','crystal','bolt','smoke','coin','wave','cross','ember','drop','star','pixel','grid','quake','shadow','ribbon'];
   const types=new Set(['hit','counter','punish','block','whiff','cast','finish','tag','entry','victory','defeat','taunt','fatigue','step','dash','jump','land','guard','windup','swing','settle','combo','guardBreak','roundResult',
-    'perfectGuard','wallBounce','breaker','airCombo','fury','rodeo','ultimate','ultimateImpact','throwEscape','knockdownCelebrate','bearShift','bearGround']);
+    'perfectGuard','wallBounce','breaker','airCombo','fury','rodeo','ultimate','ultimateImpact','throwEscape','knockdownCelebrate','bearShift','bearGround','milkCombo']);
   const contacts=new Set(['hit','counter','block','whiff','finish']);
   const personalities=new Set(['entry','victory','defeat','taunt','fatigue']);
   const pool=Array.from({length:640},()=>({}));
@@ -155,6 +155,20 @@ const arenaFX = (()=>{
     if(e.type==='roundResult')return true;
     const p=characterFXProfiles[e.kind],s=presets[settings.quality];
     const shape=shapeFor(e,p),hit=e.type==='hit' || e.type==='counter' || e.type==='punish' || e.type==='finish';
+    if(e.type==='milkCombo'){
+      if(e.slot===0){
+        burst(e,'drop',s.burst,1.12);
+        burst(e,'heart',Math.ceil(s.burst*.38),.85);
+      }else if(e.slot===1){
+        burst(e,'ribbon',Math.ceil(s.burst*.64),1.02);
+        burst(e,'star',Math.ceil(s.burst*.42),.76);
+      }else{
+        burst(e,'crystal',s.burst,1.02);
+        ring(e,true);
+      }
+      impactAudio?.(e);
+      return true;
+    }
     if(e.type==='bearShift' || e.type==='bearGround' || e.bear && e.type==='ultimateImpact'){
       burst(e,'dust',Math.ceil(s.burst*.75),e.intensity>=4?1.28:1.12);
       burst(e,e.type==='bearShift'?'smoke':'quake',s.burst,1.04);

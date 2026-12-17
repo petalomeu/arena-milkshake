@@ -194,9 +194,10 @@ const combat2 = (() => {
     const repeated=last?.name===name && last.count>=2;
     a.v2.repetition={name,count:last?.name===name ? last.count+1 : 1,ticks:150};
     const timing=timings(a,name,chaining,repeated),unique=directionalMoves[directional];
+    const milkStep=milkCombos[combo?.id]?.hits[combo.part];
     const milkBasic=a.kind===1 && !directional && !combo && !signature && !dashStrike && milkBasics[name] ? name : null;
-    const windup=unique?.start ?? (combo ? Math.min(timing.startup,combo.part===0 ? 8 : 12) : timing.startup);
-    const recovery=unique?.recover ?? timing.recovery;
+    const windup=unique?.start ?? milkStep?.start ?? (combo ? Math.min(timing.startup,combo.part===0 ? 8 : 12) : timing.startup);
+    const recovery=unique?.recover ?? milkStep?.recover ?? timing.recovery;
     if(!chaining && !(a.v2.chainClock && b.v2?.juggle && b.stun)){a.v2.chain=0;a.v2.chainClock=0;}
     a.netActionId=(a.netActionId || 0)+1;a.netActionInput=inputSeq;
     a.v2.attack={name,age:0,startup:windup,recovery,used:false,hit:false,air,dashStrike,repeated,id:a.netActionId,inputSeq,
@@ -578,10 +579,12 @@ const combat2 = (() => {
       a.x+=v.move*dt;
       return;
     }
-    const advance=directionalMoves[v.attack?.directional]?.advance;
-    if((v.attack?.signature || advance) && !v.attack.used && v.attack.age<v.attack.startup+definitions[v.attack.name].active){
+    const activeAttack=v.attack,milkCombo=milkCombos[activeAttack?.combo?.id];
+    const advance=milkCombo ? milkCombo.hits[activeAttack.combo.part].advance :
+      directionalMoves[activeAttack?.directional]?.advance || (activeAttack?.signature ? p.dash*1.26 : 0);
+    if(advance && !activeAttack.used && activeAttack.age<activeAttack.startup+definitions[activeAttack.name].active){
       const gap=(b.x-a.x)*a.face;
-      const stride=Math.min((advance || p.dash*1.26)*(a.kind===0 && v.furyActive ? 1.12 : 1),Math.max(0,gap-62)/dt)*(a.slow>0 ? .60 : 1);
+      const stride=Math.min(advance*(a.kind===0 && v.furyActive ? 1.12 : 1),Math.max(0,gap-62)/dt)*(a.slow>0 ? .60 : 1);
       v.move=a.face*stride;
       a.x+=v.move*dt;
       return;
@@ -870,6 +873,11 @@ const combat2 = (() => {
       if(!attack.hit || target.hp===wasHit)continue;
       if(attack.directional==='bearSlam')impact(4);
       if(attack.directional==='grauRush')actor.guardEnergy=Math.min(energy.max,actor.guardEnergy+maykimMomentum.energy);
+      const milkFinisher=attack.combo?.part===1 && milkCombos[attack.combo.id];
+      if(milkFinisher){
+        const slot=milkFinisher.effectSlot;
+        emitCombatFX('milkCombo',actor,target,3,slot,slot===1?'kick':'punch',0,0,undefined,slot===2?{...point,y:target.y-5}:point);
+      }
       keepImpactPose(actor,attack);
       actor.v2.chain++;
       actor.v2.chainClock=60;
