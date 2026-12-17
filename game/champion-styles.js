@@ -130,12 +130,12 @@ const maykimCombos={
 };
 const maykimMomentum={name:'No Embalo',energy:4};
 const maykimBear=Object.freeze({
-  name:'Ursão Supremo',duration:1200,intro:22,damageTaken:.80,color:'#ff51a5',
+  name:'Ursão Supremo',duration:480,intro:22,damageTaken:.92,hitRefill:43,hitScale:3,hurtDrain:32,hurtScale:18,color:'#ff51a5',
   controls:['punch1','punch2','punch3','kick1','kick2','kick3'],
   basics:{punch1:'bearPaw',punch2:'bearSpin',punch3:'bearCane',kick1:'bearStomp',kick2:'bearBelly',kick3:'bearSweep',sweep:'bearSweep'},
   shortcuts:{special1:'bearSlam',special2:'bearRoll'},
   profile:{walk:152,accel:1260,brake:1920,dash:495,dashLength:14,jumpHeight:410,airJump:0,air:.49,
-    width:46,height:148,range:1,force:1.20,recovery:1.15}
+    width:46,height:148,range:1,force:1.05,recovery:1.15}
 });
 const bearMoves={
   bearPaw:{name:'Patada',move:'punch1',art:'paw',damage:6,push:68,reach:83,center:113,start:7,recover:13},
@@ -143,16 +143,15 @@ const bearMoves={
   bearCane:{name:'Bengalada',move:'punch3',art:'cane',damage:15,push:230,reach:135,center:115,start:15,recover:25},
   bearStomp:{name:'Pisão',move:'kick1',art:'stomp',damage:9,push:128,reach:92,center:24,start:10,recover:19,low:true},
   bearBelly:{name:'Barrigada',move:'kick2',art:'belly',damage:12,push:187,reach:91,center:86,start:11,recover:23,advance:330,upper:true},
-  bearSweep:{name:'Rasteira do Ursão',move:'kick3',art:'sweep',damage:14,push:201,reach:114,center:27,start:14,recover:25,low:true,knockdown:true},
+  bearSweep:{name:'Rasteira do Ursão',move:'kick3',art:'sweep',damage:14,push:201,reach:114,center:27,start:14,recover:25,low:true},
   bearSlam:{name:'Bengalada Suprema',move:'punch3',art:'slam',command:['crouch','forward','punch3'],damage:24,push:278,
     reach:130,center:29,start:19,recover:29,low:true,radial:130,knockdown:true,gap:108},
   bearRoll:{name:'Rolo Compressor',move:'kick2',art:'roll',command:['forward','forward','punch2'],damage:19,push:255,
     reach:112,center:61,start:11,recover:24,advance:690,dashCancel:true,upper:true,gap:148},
   bearQuake:{name:'Terremoto de Pelúcia',move:'kick3',art:'quake',command:['crouch','forward','kick3'],damage:25,push:254,
     reach:148,center:30,start:25,recover:34,radial:148,hop:224,low:true,knockdown:true,gap:110},
-  bearUltra:{name:'O Despertar do Ursão',move:'kick3',art:'ultra',command:['crouch','forward','forward','punch3'],damage:61,
-    push:390,reach:168,center:32,start:20,recover:36,radial:168,low:true,knockup:310,gap:116,
-    commandGap:24,commandSpan:60,chordGap:18,inputBuffer:14}
+  bearUltra:{name:'O Despertar do Ursão',move:'kick3',art:'ultra',damage:56,
+    push:390,reach:168,center:32,start:20,recover:36,radial:168,low:true,knockup:310,gap:116}
 };
 const bearCombos={
   bearChain:{name:'Tranco de Pelúcia',command:['punch1','punch2','punch3'],gap:108,hits:[

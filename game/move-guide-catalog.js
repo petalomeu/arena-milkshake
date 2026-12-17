@@ -16,7 +16,7 @@ const moveGuideCatalog=(()=>{
     sweep:'Ataque baixo. O adversário precisa defender agachado.',
     signature:'O chute forte precisa acertar. Use frente e soco fraco durante a abertura.',
     grab:'Segure frente e pressione soco forte. O adversário pode escapar com defesa e soco fraco no início do laço.',
-    ultimate:'Começa ao aceitar o comando. Pode errar fora do alcance ou ser defendido com guarda baixa.',
+    ultimate:'Com a energia cheia, o próximo ataque no chão vira o supremo. A altura da defesa ainda importa e o golpe pode errar fora do alcance.',
     fury:'Ativa automaticamente com a barra de Fúria cheia.',
     guard:'Mantenha a defesa para bloquear um golpe em pé.',
     lowGuard:'Agache e mantenha a defesa para bloquear um ataque baixo.',
@@ -85,17 +85,17 @@ const moveGuideCatalog=(()=>{
         steps:[...sequence(pedroDirectional.hornLift.command),hold('jump'),tap('punch1'),tap('punch2')],
         times:[20,25,30,49,56,64],description:'Lance com Chifre de Touro e pule após os frames ativos para continuar no ar.'});
     }
-    const furySeconds=(kind===2 ? maykimBear.duration : combat2.balance.furyDuration)/60;
+    const furySeconds=kind===2 ? undefined : combat2.balance.furyDuration/60;
     const furyPower=Math.round((combat2.balance.furyDamage-1)*100);
     const furyDescription=kind===2
-      ? 'Quando a Fúria enche, transforme-se automaticamente no Ursão Supremo assim que puder mudar de forma.'
+      ? 'A Fúria cheia transforma Maykim automaticamente. Acerte golpes para repor a barra do Ursão. Quanto mais dano receber, mais rápido volta à forma humana.'
       : descriptions.fury+' Aumenta o dano dos golpes em '+furyPower+'%'+(kind===0?' e acelera a Investida do Peão.':'.');
     moves.push({id:'fury',name:kind===2?'Fúria do Ursão':kind===0?'Fúria do Rodeio':'Fúria',
       category:'passive',setup:'fury',steps:[],description:furyDescription,duration:furySeconds});
     const supreme=championCommandMoves[kind]?.[championUltimates[kind]];
     if(supreme)moves.push({id:'ultimate',name:supreme.name,category:'ultimate',direction:championUltimates[kind],
-      steps:[hold('guard'),tap('special1','special2')],gap:supreme.gap ?? 78,cost:combat2.balance.ultimateCost,
-      maxFrames:310,description:supreme.description ?? descriptions.ultimate});
+      steps:[tap('punch1')],gap:supreme.gap ?? 78,cost:combat2.balance.ultimateCost,
+      maxFrames:310,description:descriptions.ultimate+' '+(supreme.description ?? '')});
     if(kind===9)moves.push({id:'ascension',name:'Transformação do Orsi',category:'passive',steps:[],setup:'ascension',
       description:'A forma ampliada é ativada ao perder vida e chegar a '+orsiAscensionHP+' pontos ou menos.'});
     if(characters[kind].passive){
@@ -112,10 +112,10 @@ const moveGuideCatalog=(()=>{
         cost:combat2.balance.breakerCost,maxFrames:190}
     );
     if(kind===2){
-      moves.push({id:'bearShift',name:maykimBear.name,category:'bear',setup:'fury',duration:furySeconds,
+      moves.push({id:'bearShift',name:maykimBear.name,category:'bear',setup:'fury',
         steps:[],description:furyDescription+' Na forma Ursão, use rolamento e ataques de bengala.'});
       moves.push({id:'bearArmor',name:'Pelúcia Blindada',category:'bear',setup:'bearArmor',steps:[],maxFrames:150,
-        demonstration:[],description:'Reduz em 20% o dano recebido. O dano sofrido alimenta a barra de Fúria.'});
+        demonstration:[],description:'Reduz em '+Math.round((1-maykimBear.damageTaken)*100)+'% o dano recebido. Cada acerto sofrido drena a barra do Ursão.'});
       for(const action of maykimBear.controls){
         const id=maykimBear.basics[action],move=bearMoves[id];
         moves.push({id,name:move.name,category:'bear',setup:'bear',base:move.move,direction:id,
@@ -123,12 +123,13 @@ const moveGuideCatalog=(()=>{
       }
       for(const id of ['bearSlam','bearRoll','bearQuake','bearUltra']){
         const move=bearMoves[id];
-        moves.push({id,name:move.name,category:'bear',setup:'bear',base:move.move,direction:id,steps:sequence(move.command),
+        moves.push({id,name:move.name,category:'bear',setup:'bear',base:move.move,direction:id,steps:move.command?sequence(move.command):[tap('punch1')],
+          cost:id==='bearUltra'?combat2.balance.ultimateCost:undefined,
           gap:move.gap,maxFrames:id==='bearUltra'?310:undefined,description:{
             bearSlam:'Bate a bengala no chão e derruba em volta. Também sai com Especial 1.',
             bearRoll:'Enrola a pelúcia, avança e empurra o adversário. Também sai com Especial 2.',
             bearQuake:'Salta e cai sentado, atingindo oponentes no chão dos dois lados.',
-            bearUltra:'Finca a bengala, salta e atinge em área. Você também pode segurar a defesa e apertar os dois especiais juntos. A transformação termina após a cena.'
+            bearUltra:'Com o Ursão ativo e a energia cheia, ataque no chão. Ele finca a bengala, salta e atinge em área.'
           }[id]});
       }
       const combo=bearCombos.bearChain;

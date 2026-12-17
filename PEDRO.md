@@ -19,9 +19,9 @@ Pedro joga perto, alternando investidas que iniciam pressão, chutes que empurra
 | Matador de Onça | F | Especial original. |
 | Foon | G | Especial original. |
 | Fúria do Rodeio | Ativa automaticamente com 100% de Fúria | Aura e poeira durante 8 segundos. Dano ×1,10 e velocidade da investida ×1,12. |
-| O Último Berrante | Com 100 de energia, segure a defesa e pressione F + G | A cena de 3,8 segundos começa ao aceitar o comando. Fora de um choque de supremos, o dano depende do alcance e pode ser defendido com guarda agachada. |
+| O Último Berrante | Faça o próximo ataque no chão com 100 de energia | A cena de 3,8 segundos começa ao atacar. Fora de um choque de supremos, o dano depende do alcance e pode ser defendido com guarda agachada. |
 
-Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repetir uma direção. No Coice de Boi, o soco inicial precisa conectar. Os três combos antigos também exigem confirmar a abertura. No controle, use as ações equivalentes. No PlayStation, o supremo continua usando um botão traseiro com Quadrado e Triângulo. O hitstop usa a pausa da simulação compartilhada.
+Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repetir uma direção. No Coice de Boi, o soco inicial precisa conectar. Os três combos antigos também exigem confirmar a abertura. No controle, use as ações equivalentes. O Trovão da Roça conserva seu comando próprio e também usa 100 de energia. O hitstop usa a pausa da simulação compartilhada.
 
 ## Etapas implementadas
 
@@ -29,11 +29,11 @@ Cada seta indica uma nova pressão. Volte o analógico ao centro antes de repeti
 | --- | --- |
 | Vida e dano | Combate 2.0 com duas camadas de 100 por campeão. A cor da segunda camada aparece sob a primeira, com dano residual. Em duplas, a reserva conserva a própria vida e o KO só ocorre após as duas camadas. |
 | Auditoria de contato | As janelas ativas mantêm `attack.used` por golpe. Investidas, projéteis e outros especiais mantêm as travas existentes por efeito. Dano periódico e sequências com múltiplos impactos mantêm seus intervalos explícitos. O convidado consome o estado do anfitrião. O teste percorreu a janela ativa inteira e contou um único dano. |
-| Impactos | Hitstop fixo de 2, 4, 5 e 6 ticks para as intensidades 1 a 4. O relógio e a simulação congelam juntos. Defesa reduz a pausa em um tick. Inputs recebidos na pausa são aplicados na retomada. Faíscas, reação direcional, recuo e áudio mantêm autoria cosmética. A colisão dos básicos fornece o ponto de interseção para o efeito. |
+| Impactos | Hitstop de 0, 1, 2 e 4 ticks para as intensidades 1 a 4. O relógio e a simulação pausam juntos. A defesa reduz a pausa em até um tick. Inputs recebidos na pausa são aplicados na retomada. A colisão dos básicos fornece o ponto de interseção para faíscas, reação direcional e áudio. |
 | Pedro | Três combos preservados, comandos distintos para a ombrada, o gancho, o coice e o pisão, Laço com defesa ativa, Fúria e especial cinematográfico. A Fúria ganha 8 por acerto, mais bônus por sequência e contra-ataque, e perde 8 por segundo após 3 segundos sem contato. |
-| Combate avançado | Contra-ataque acrescenta 4 frames de hitstun. A defesa perfeita tem 4 frames, preserva energia e reduz bloqueio e recuo. Defesa + pulo interrompe combos nas condições de recuo por 50 de energia, uma vez por campeão por round. O teto de sequência é de seis impactos encadeados, com proteção de recuperação, gravidade e hitstun progressivos. Há limites de um lançamento e um rebote por sequência. |
+| Combate avançado | Contra-ataque acrescenta 2 frames de hitstun. A defesa perfeita tem 4 frames, preserva energia e reduz bloqueio e recuo. Defesa + pulo interrompe combos nas condições de recuo por 50 de energia, uma vez por campeão por round. O teto de sequência é de seis impactos encadeados, com proteção de recuperação, gravidade e hitstun progressivos. Há limites de um lançamento e um rebote por sequência. |
 | Supremo | O anfitrião compromete a cena na ativação, toca o berrante no frame 61, resolve o dano no frame 180 e devolve os controles no frame 228. Um segundo supremo aceito em até 9 ticks locais (150 ms) ou 18 ticks online (300 ms) entra na mesma cena e cada participante recebe um impacto, inclusive em nocaute duplo. A margem online acomoda o transporte dos comandos. |
-| Queda e comemoração | Ao tocar o chão após uma derrubada, o campeão fica protegido por 2,05 segundos. A recuperação em pé ocupa os 0,22 s finais. O rival apto comemora por 1,08 s após acertar um supremo que provoca a queda. Numa queda dupla os dois recuperam. |
+| Queda e comemoração | Especiais que derrubam protegem o campeão no chão por 0,82 s. A queda do supremo protege por 2,05 s e permite a comemoração de 1,08 s. A recuperação em pé ocupa os 0,22 s finais. |
 
 ## Arquivos e configuração
 

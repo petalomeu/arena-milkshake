@@ -83,7 +83,7 @@ if(embeddedMoveDemo)window.arenaMoveDemo=(()=>{
     if(spec.setup==='airborneTarget'){
       a.x=485;b.x=550;b.vy=-480;
     }
-    a.guardEnergy=combat2.energy.max;b.guardEnergy=combat2.energy.max;
+    a.guardEnergy=Math.max(combat2.energy.reserve,spec.cost ?? 0);b.guardEnergy=combat2.energy.reserve;
     if(spec.setup==='fury')a.v2.fury=combat2.balance.furyMax;
     if(spec.setup==='grauMomentum')a.guardEnergy=combat2.energy.reserve;
     initialEnergy=a.guardEnergy;

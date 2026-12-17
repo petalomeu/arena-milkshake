@@ -107,7 +107,7 @@ const tagTeam = (() => {
       team.cooldown = Math.max(0, team.cooldown - dt);
       team.bench.cool = team.bench.cool.map(value => Math.max(0, value - dt));
       if(team.bench.v2?.furyActive>0)team.bench.v2.furyActive=Math.max(0,team.bench.v2.furyActive-dt*60);
-      if(team.bench.v2?.bear>0)team.bench.v2.bear=Math.max(0,team.bench.v2.bear-dt*60);
+      combat2.drainBear(team.bench,dt*60);
     });
   }
 

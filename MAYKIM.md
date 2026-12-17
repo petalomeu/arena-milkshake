@@ -5,7 +5,7 @@ Maykim acelera e troca de direção mais rápido, avança com dois toques para f
 | Golpe | Teclado padrão | Resultado |
 | --- | --- | --- |
 | Giro do Grau | E, frente, E | O soco forte precisa acertar para sair o chute giratório. |
-| Bicicleta Voadora | Pule e pressione D no ar | Chute aéreo com avanço e derrubada. |
+| Bicicleta Voadora | Pule e pressione D no ar | Chute aéreo com avanço. |
 | Grau Relâmpago | Frente, frente, S | Cancela a arrancada em um chute médio. Abre continuação ao acertar. |
 | Joelhada do Grau | Segure frente + S | Intercepta aproximações com uma joelhada. |
 | Contramão | Segure trás + W | Gancho curto para responder ao avanço. |
@@ -19,25 +19,25 @@ Maykim acelera e troca de direção mais rápido, avança com dois toques para f
 | Descarga do Grau | ↓, trás, D com 100 de energia | Descarga rasteira que lança. |
 | Fúria do Ursão | Automática com a Fúria cheia | Transforma Maykim no Ursão Supremo. |
 | No Embalo | Passiva do Grau Relâmpago | O acerto concede quatro pontos de energia adicionais. |
-| Grau Supremo | Segure defesa e pressione F + G com 100 de energia | Moto espectral e chute descendente. Pode ser defendido em pé. |
+| Grau Supremo | Faça o próximo ataque no chão com 100 de energia | Moto espectral e chute descendente. Pode ser defendido em pé. |
 
 A defesa do perfil principal usa Shift esquerdo por padrão. Frente acompanha o lado do adversário. No controle, volte o analógico ao centro entre os dois toques. O jogo mostra os comandos conforme o remapeamento no guia interativo e na pausa.
 
 ## Ursão Supremo
 
-Maykim se transforma automaticamente quando a barra de Fúria chega a 100%. Se estiver no ar, atordoado ou terminando um golpe, a barra cheia aguarda a primeira oportunidade para a transformação. Ela consome a Fúria e dura 20 segundos de combate. O Ursão anda com peso, rola com dois toques de direção, tem um salto mais baixo e usa a bengala para segurar espaço. Pelúcia Blindada reduz o dano recebido em 20% e acrescenta 1,4 ponto de Fúria por ponto de vida perdido. O retrato do campeão muda e a barra rosa mostra o tempo restante.
+Maykim se transforma automaticamente quando a barra de Fúria chega a 100%. Se estiver no ar, atordoado ou terminando um golpe, a barra cheia aguarda a primeira oportunidade para a transformação. A forma consome toda a Fúria e começa com oito segundos de carga na barra rosa. Acertos recuperam carga até o limite da barra. Cada acerto sofrido gasta carga, com uma perda maior quanto mais dano ele receber. Pelúcia Blindada reduz o dano recebido em 8%. Ao voltar à forma humana, Maykim precisa encher novamente a barra de Fúria.
 
 | Golpe | Teclado padrão do P1 | Resultado |
 | --- | --- | --- |
 | Patada, Patada Giratória, Bengalada | Q, W, E respectivamente | Ataques de mão curta, giro e alcance longo da bengala. |
-| Pisão, Barrigada, Rasteira | A, S, D respectivamente | Impacto baixo, choque de corpo com avanço e ataque que derruba. |
+| Pisão, Barrigada, Rasteira | A, S, D respectivamente | Impacto baixo, choque de corpo com avanço e ataque baixo de maior alcance. |
 | Bengalada Suprema | ↓, frente, E ou F | O impacto da bengala derruba os adversários no chão dentro da área. |
 | Rolo Compressor | Frente, frente, W ou G | Avança em forma de bola e empurra o oponente. |
 | Terremoto de Pelúcia | ↓, frente, D | Pequeno salto e queda sentada com impacto nos dois lados. |
 | Tranco de Pelúcia | Q, W, E | A Patada abre a sequência de Barrigada e Bengalada quando acerta. |
-| O Despertar do Ursão | ↓, frente, frente, E ou segure defesa e aperte F + G | Cena de salto e impacto com a bengala. A sequência aceita até 1 segundo no total e até 0,4 segundo entre os toques. Um comando concluído nos últimos instantes da entrada ou da recuperação fica na fila por até 14 frames. A forma termina após a cena. |
+| O Despertar do Ursão | Faça o próximo ataque no chão com 100 de energia na forma Ursão | Cena de salto e impacto com a bengala. A forma dura enquanto houver carga na barra rosa. |
 
-Frente é sempre a direção do oponente. Com 100 de energia, a forma humana ainda pode usar o Grau Supremo em defesa + F + G. A transformação é decidida pelo anfitrião nas partidas online. Em duplas, o tempo continua diminuindo quando Maykim vai para a reserva.
+Frente é sempre a direção do oponente. A Descarga do Grau conserva sua sequência própria e também usa 100 de energia. O anfitrião resolve a transformação e os supremos nas partidas online. Em duplas, a carga continua diminuindo quando Maykim vai para a reserva.
 
 ### Sprites da transformação
 
@@ -63,12 +63,10 @@ Os três atlas anteriores têm 1920 × 1120, com seis células de 640 × 560 em 
 
 A ferramenta ImageGen integrada criou os novos atlas usando `2-hd-guard.webp` para a aparência e `2-maykim-finish.png` para o estilo e o enquadramento. Os novos PNGs têm transparência nas bordas. O Canvas desenha os rastros elétricos usando pontos de referência das mãos, joelhos e pés, com espelhamento automático pelo lado do adversário. O rastro da arrancada usa a pose do atlas.
 
-## Validação
+## Validação da produção dos sprites
 
 - As 46 demonstrações das duas formas passaram no Chrome. As 38 com contato exibiram pelo menos três quadros distintos. O Grau Supremo exibiu sete quadros e O Despertar do Ursão exibiu seis, com a pancada da bengala no mesmo quadro do impacto. A Chave de Pista passou a exibir captura, tração, projeção e recuperação.
-- O Despertar saiu com toques espaçados de 200 ms, dos dois lados da arena, pela rota do controle e com o atalho de defesa. O teste também confirmou a fila no fim da transformação e na recuperação da Patada, a sequência fora do alcance e a rejeição de direções erradas ou atrasadas. Uma sala Chrome e Edge confirmou o dano, o retorno à forma humana e o choque contra Pedro.
-- As 13 entradas do Ursão foram exercitadas no guia. Tranco de Pelúcia confirmou três impactos. Pelúcia Blindada reduziu um dano de referência de 11 para 8,8 e carregou Fúria. A forma encerrou após 1200 passos fixos. Em duplas, uma troca de cinco segundos devolveu 10 dos 15 segundos restantes ao titular. O encontro entre O Despertar do Ursão e O Último Berrante acertou os dois campeões.
-- Em sala local com Chrome e Edge, o convidado ativou a transformação e O Despertar do Ursão. Os dois lados desenharam o novo atlas, concordaram com 33,55 pontos de dano e voltaram à forma humana no fim da cena.
+- As 13 entradas do Ursão foram exercitadas no guia. Tranco de Pelúcia confirmou três impactos. Uma sala com Chrome e Edge confirmou a renderização do Despertar do Ursão e o choque contra O Último Berrante.
 - O Chrome confirmou a paridade das 33 entradas em cada categoria do guia e executou 16 demonstrações, incluindo os combos próprios, os dois especiais e o Grau Supremo. Conferi a transparência dos dois atlas e a escolha das poses de arrancada, recuo, freada e lançador.
 - Em uma sala local, o convidado no Edge acionou o Grau Supremo com o Chrome como anfitrião. Os dois navegadores desenharam as seis poses da cena e registraram os mesmos 30,8 pontos de dano. O roteiro antigo de regressão usa a função removida `combat2.selected()`. A verificação da sala usou a interface atual.
 

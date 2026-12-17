@@ -138,7 +138,7 @@ const combatPresentation = (() => {
         const total=actor.hp+(bench?.[i]?.hp ?? 0);
         if(total<limit*(bench ? 2 : 1)-.01)pristine[i]=false;
         if(m.kind!==actor.kind){
-          m.kind=actor.kind;m.hp=hp;m.life=hp;m.trail=hp;m.wait=0;m.attack=null;m.ready=[null,null];m.readyAt=[-10,-10];m.supremeReady=false;m.supremeAt=-10;
+          m.kind=actor.kind;m.hp=hp;m.life=hp;m.trail=hp;m.wait=0;m.attack=null;m.ready=[null,null];m.readyAt=[-10,-10];m.supremeReady=false;
         }else{
           if(hp<m.hp-.0001){m.trail=Math.max(m.trail,m.hp);m.wait=clock+.13;}
           m.hp=hp;
@@ -146,11 +146,7 @@ const combatPresentation = (() => {
           if(clock>=m.wait)m.trail=Math.max(hp,m.trail-dt*.48);
         }
         const attack=actor.v2?.attack;
-        if(championUltimates[actor.kind] && actor.v2){
-          const ready=(bearMode(actor) || actor.guardEnergy>=combat2.balance.ultimateCost) && !actor.v2.cinematic;
-          if(ready && !m.supremeReady)m.supremeAt=clock;
-          m.supremeReady=ready;
-        }else m.supremeReady=false;
+        m.supremeReady=combat2.ultimateReady(actor);
         if(phase==='fight' && (attack?.directional || attack?.signature || attack?.pedro) && attack.id!==m.attack){
           m.attack=attack.id;techniques[i].label=actor.label;techniques[i].until=clock+.96;
           if(actor.v2?.cinematic?.type==='ultimate'){
@@ -260,7 +256,7 @@ const combatPresentation = (() => {
       const height=5,top=y-11;
       rect(ctx,x,top,w,height,'#48192e');
       stripe(ctx,x,top,w,height,ratio(actor.v2.bear*100/maykimBear.duration),i,maykimBear.color);
-      type(ctx,'URSÃO SUPREMO · '+Math.ceil(actor.v2.bear/60)+' s',i?x+w:x,top-4,11,'#ffc4dc',i?'right':'left');
+      type(ctx,'URSÃO SUPREMO · '+Math.ceil(actor.v2.bear*100/maykimBear.duration)+'%',i?x+w:x,top-4,11,'#ffc4dc',i?'right':'left');
     }else if(actor.v2){
       const v=actor.v2,config=combat2.balance,meter=v.furyActive ? v.furyActive/config.furyDuration : (v.fury ?? 0)/config.furyMax;
       const width=106,line=i?x+w-width:x,color=actor.kind===2?maykimBear.color:v.furyActive?'#fff3c6':'#edb454';
@@ -268,11 +264,8 @@ const combatPresentation = (() => {
       stripe(ctx,line,y-8,width,3,meter,i,color);
       const label=v.furyActive ? 'FÚRIA ATIVA' : actor.kind===2 && v.fury>=config.furyMax ? 'URSÃO PRONTO' : 'FÚRIA';
       type(ctx,label,i?x+w:x,y-11,10,color,i?'right':'left');
-      if(m.supremeReady && clock-m.supremeAt<1.35){
-        ctx.globalAlpha=clamp((1.35-clock+m.supremeAt)*4,0,1);
-        type(ctx,'SUPREMO PRONTO',i?x+20:x+w-20,y+22,11,'#ffe4ac',i?'left':'right');ctx.globalAlpha=1;
-      }
     }
+    if(m.supremeReady)type(ctx,'SUPREMO · PRÓXIMO ATAQUE',i?x+20:x+w-20,y+22,11,'#ffe4ac',i?'left':'right');
   }
   function hud(ctx,{actors,bench,time,costs,cooldown,status}){
     ctx.save();
