@@ -25,6 +25,20 @@ const moveGuideCatalog=(()=>{
     breaker:'Use durante um combo aéreo. Disponível uma vez por campeão e por round.'
   };
   const guardCost=()=>combat2.energy.escape;
+  const milkNotes={
+    punch1:'Estocada curta com a ponta do canudo. Também abre Pressão de Morango e Dois Canudos.',
+    punch2:'Gire o tronco e bata com o copo pela lateral. Abre a Tranca Gelada.',
+    punch3:'O creme faz uma volta no ar e estala à frente da mão.',
+    kick1:'O pé bate no piso e deixa dois anéis de espuma. Apenas um contato causa dano.',
+    kick2:'Chute ascendente com um arco de creme acompanhando a ponta do tênis.',
+    kick3:'O pé lança espuma à frente. Se acertar, use frente e soco fraco para emendar o Granizado de Morango.',
+    signature:'Após o Estouro de Espuma acertar, avance e finalize com uma joelhada de granizado.',
+    airKick:'No salto, chute para a frente com a perna dobrada e estoure a bolha na ponta do pé.',
+    dashStrike:'Na corrida, Milk protege o copo e ataca com o cotovelo.',
+    milkGranita:'Milk vira o copo no chão. Os cristais avançam pelo piso e levantam o alvo. Defenda agachado.',
+    milkClinch:'Agarra com a mão gelada e empurra com a palma. Para escapar, use defesa e soco fraco no início.',
+    milkAirCombo:'Lance com a Fonte de Morango, pule e siga com o punho em diagonal e o copo em arco.'
+  };
   function list(kind){
     const style=championCombatStyles[kind];
     const moves=Object.entries(combat2.definitions).map(([id,definition])=>{
@@ -150,6 +164,9 @@ const moveGuideCatalog=(()=>{
       moves.push({id:'bearChain',name:combo.name,category:'bear',setup:'bear',steps:sequence(combo.command),gap:combo.gap,
         description:'Confirme a Patada para ligar a Barrigada e a Bengalada.'});
     }
+    if(kind===1)for(const move of moves){
+      if(milkNotes[move.id])move.description=milkNotes[move.id];
+    }
     return moves;
   }
   function technical(kind,move){
@@ -163,7 +180,8 @@ const moveGuideCatalog=(()=>{
     if(move.id==='ultimate' || move.id==='bearUltra')result.push('Impacto no quadro '+combat2.balance.ultimateImpact,'Cena '+combat2.balance.ultimateTime+' f');
     if(data){
       const timing=combat2.timings({kind},move.base);
-      result.push('Dano base '+(unique?.damage ?? data.damage),'Alcance base '+(unique?.reach ?? data.reach),
+      const reach=unique?.reach ?? (kind===1 && move.id===move.base ? milkBasics[move.id]?.reach : undefined) ?? data.reach;
+      result.push('Dano base '+(unique?.damage ?? data.damage),'Alcance base '+reach,
         'Preparação '+(unique?.start ?? timing.startup)+' f','Ativo '+data.active+' f','Recuperação '+(unique?.recover ?? timing.recovery)+' f');
       if(!unique?.grab){
         result.push('Hitstun base '+data.stun+' f','Blockstun base '+data.block+' f');

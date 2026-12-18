@@ -11,6 +11,14 @@ const arenaFXAudio = (()=>{
     {pitch:395,filter:2720,tail:1.55,duration:.13,wave:'triangle'},
     {pitch:315,filter:3860,tail:.66,duration:.18,wave:'triangle'}
   ];
+  // Short local swing cues. Leave the confirmed impact and its cooldown independent.
+  const milkSwing={
+    straw:[540,1.27],cup:[262,.64],whip:[410,.38],stamp:[100,.6],spoon:[254,2.25],foam:[180,1.7],
+    elastic:[370,2.1],whirl:[680,.67],lid:[815,.76],bubble:[155,2.8],slide:[126,.42],fountain:[230,2.6],
+    rain:[750,.45],granita:[458,.24],clinch:[525,.46],signature:[315,2.14],charge:[143,1.21],
+    airJab:[660,.88],airSwing:[445,1.36],airKick:[250,.83],hammer:[272,.27],sideKick:[490,.65],
+    heel:[360,.26],dashKick:[184,1.34],sweep:[123,.78]
+  };
   let context, noise, output, active=0, last=-1;
   function prepare(audio, destination) {
     if(audio===context)return;
@@ -31,6 +39,20 @@ const arenaFXAudio = (()=>{
     if(audio?.state!=='running' || !destination || active>=5)return;
     if(context!==audio){prepare(audio,destination);active=0;last=-1;}
     const at=audio.currentTime;
+    if(event.type==='swing'){
+      const tone=milkSwing[event.milkArt];
+      if(!tone || active>=3)return;
+      const osc=audio.createOscillator(),level=audio.createGain();
+      const end=at+.053+.018*event.intensity;
+      osc.frequency.setValueAtTime(tone[0],at);
+      osc.frequency.exponentialRampToValueAtTime(tone[0]*tone[1],end);
+      level.gain.setValueAtTime(.001,at);
+      level.gain.linearRampToValueAtTime(.033,at+.006);
+      level.gain.exponentialRampToValueAtTime(.001,end);
+      osc.connect(level).connect(output);active++;
+      osc.onended=()=>{active=Math.max(0,active-1);osc.disconnect();level.disconnect();};
+      osc.start(at);osc.stop(end);return;
+    }
     const milk=event.type==='milkCombo' ? milkTones[event.slot] : undefined;
     if(!milk && at-last<.045)return;
     last=at;

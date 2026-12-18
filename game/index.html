@@ -76,7 +76,7 @@
     <h2>Multiplayer online</h2>
 <div class="connection-bar"><div class="actions"><button id="create-room" type="button">Criar sala</button><input id="room-code" placeholder="Código da sala" aria-label="Código da sala" maxlength="10"><button id="join-room" type="button">Entrar na sala</button><button id="copy-room" type="button" hidden>Copiar código</button></div><p id="room-status" role="status"></p></div>
 
-    <div class="screen-actions"><button type="button" data-back>Voltar</button><button type="button" id="online-options">Regras da partida</button></div>
+    <div class="screen-actions"><button type="button" data-back>Voltar</button><button type="button" id="online-options">Regras da partida</button><button type="button" data-fps-toggle aria-pressed="false">Mostrar FPS</button></div>
   </section>
   <section class="front-screen inner-screen" data-view="training" hidden>
     <h2>Treinamento</h2>
@@ -147,7 +147,7 @@
   <label><input type="checkbox" name="flashes"> Reduzir flashes</label>
   <label><input type="checkbox" name="shake"> Reduzir tremores e zoom</label>
   <label><input type="checkbox" name="voices"> Vozes dos campeões</label>
-  <label><input type="checkbox" name="performance"> Mostrar desempenho do duelo</label>
+  <label><input type="checkbox" name="performance"> Mostrar FPS no canto da tela</label>
   <a href="fx-lab.html">Laboratório de efeitos</a>
 </div></details>
 <div class="combat-settings">
@@ -221,6 +221,7 @@
     <button type="button" id="combat-resume">Continuar</button>
     <button type="button" id="combat-open-settings">Configurações</button>
     <button type="button" id="combat-fullscreen">Tela cheia</button>
+    <button type="button" data-fps-toggle aria-pressed="false">Mostrar FPS</button>
   </div>
   <details><summary>Controles e golpes</summary>
 <div class="controls" hidden>

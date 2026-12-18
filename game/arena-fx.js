@@ -284,6 +284,9 @@ const arenaFX = (()=>{
       a,a.x+a.face*(hand ? hand[key] : stage===0 ? 18 : data.reach*.65),a.y+(hand ? hand[key+1] : -(data.low ? 24 : kick ? 70 : 103)),data.level),
       move:kick ? 'kick' : 'punch'};
     emit(event);
+    if(stage===1 && a.kind===1 && !attack.combo){
+      impactAudio?.({...event,milkArt:milkAnimation.attackArt(attack)});
+    }
     if(stage===1 && attack.signature)emit({...event,type:'combo'});
     if(stage===1 && attack.directional==='stomp')emit({...event,type:'land',y:a.y,intensity:4});
     if(stage===1 && ['bearQuake','bearStomp'].includes(attack.directional)){
@@ -588,12 +591,12 @@ const arenaFX = (()=>{
     if(s.count<2 || age< -3 && data.level===1)return;
     const fade=1-smooth((age-data.active)/(end-data.active));
     const bear=bearAttack(attack),grau=a.kind===2 && !bear;
-    const outer=bear?bearPalette.primary:grau?'#ad69ff':'#e6902d';
-    const core=bear?'#ffd6eb':grau?'#f2deff':'#fff1bb';
+    const outer=bear?bearPalette.primary:grau?'#ad69ff':a.kind===1?milkAnimation.trailColor(attack):'#e6902d';
+    const core=bear?'#ffd6eb':grau?'#f2deff':a.kind===1?'#fff4fa':'#fff1bb';
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     if(data.level>=3 && age<0 && settings.flashes){
       const tip=(s.count-1)*2,charge=(age-start)/(0-start);
-      ctx.globalAlpha=.42*charge;ctx.strokeStyle=bear?bearPalette.secondary:grau?'#d5baff':'#ffca75';ctx.lineWidth=.9;
+      ctx.globalAlpha=.42*charge;ctx.strokeStyle=bear?bearPalette.secondary:grau?'#d5baff':a.kind===1?outer:'#ffca75';ctx.lineWidth=.9;
       ctx.beginPath();ctx.ellipse(points[tip],points[tip+1],6+charge*9,4+charge*5,-a.face*.32,0,Math.PI*2);ctx.stroke();
     }
     const spaced=budget<.7 || settings.quality==='medium' ? 2 : 1;
@@ -609,10 +612,11 @@ const arenaFX = (()=>{
   function projectiles(ctx,effects,position,actors){
     if(settings.quality==='low')return;
     for(const e of effects){
-      if(!['foon-wave','strawberry-spit','lucreci-money','printed-shot','dedew-coffee','tablet-blast','joy-heart'].includes(e.kind) || e.hit)continue;
+      if(!['foon-wave','strawberry-spit','lucreci-money','printed-shot','dedew-coffee','tablet-blast','joy-heart'].includes(e.kind) || e.hit ||
+        e.kind==='strawberry-spit' && !e.released)continue;
       const p=characterFXProfiles[actors[e.owner]?.kind];
       if(!p)continue;
-      const x=position(e),y=e.y-20;
+      const x=position(e),y=e.y-(e.kind==='strawberry-spit'?134:20);
       if(!Number.isFinite(x) || !Number.isFinite(y) || x<0 || x>960)continue;
       ctx.save();ctx.globalAlpha=.37;ctx.strokeStyle=p.secondary;ctx.lineWidth=2;
       ctx.beginPath();ctx.ellipse(x,y,12+Math.sin(clock*15)*3,7,-.43,0,Math.PI*2);ctx.stroke();
@@ -749,7 +753,17 @@ function mountArenaFXControls(form){
   if(hitstop)hitstop.value=current.hitstop;
   const voices=form.querySelector('[name="voices"]'),performance=form.querySelector('[name="performance"]');
   if(voices)voices.checked=current.voices;
-  if(performance)performance.checked=current.performance;
+  if(performance){
+    const toggles=document.querySelectorAll('[data-fps-toggle]');
+    const sync=()=>toggles.forEach(button=>{
+      button.setAttribute('aria-pressed',String(performance.checked));
+      button.textContent=performance.checked?'Ocultar FPS':'Mostrar FPS';
+    });
+    performance.checked=current.performance;
+    performance.addEventListener('change',sync);
+    toggles.forEach(button=>button.addEventListener('click',()=>performance.click()));
+    sync();
+  }
   form.addEventListener('change',()=>arenaFX.configure({quality:quality.value,flashes:!flashes.checked,shake:!shake.checked,
     voices:voices?.checked,performance:performance?.checked,hitstop:hitstop?.value}));
 }

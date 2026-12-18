@@ -384,7 +384,6 @@ kbd{color:#f3e5ff;font:.95em Barlow,sans-serif;font-weight:800}
   .settings-layout .fx-options dl{font-size:.7em}
   .settings-layout .xbox-settings p{font-size:.69em}
   #network-status{display:none}
-  #duel-performance{display:none}
 }
 @media (max-height:650px){
   #characters,#stages{padding-top:6px;padding-bottom:4px}
@@ -401,6 +400,7 @@ kbd{color:#f3e5ff;font:.95em Barlow,sans-serif;font-weight:800}
 
 body.fighting main{--fight-width:min(100vw,calc(100dvh * 16 / 9));--fight-height:min(100dvh,56.25vw);--fight-inset:calc((100dvh - var(--fight-height))/2);display:grid;place-items:center;grid-template:1fr / 1fr;padding:0;gap:0;background:#080610}
 body.fighting header{display:none}
+body:not([data-screen=fight]) #duel-performance{display:none}
 body.fighting .shell-background{display:none}
 body.fighting canvas{grid-area:1/1;align-self:center;width:var(--fight-width);height:var(--fight-height);object-fit:contain}
 body.fighting #versus{inset:0}
@@ -410,8 +410,10 @@ body.fighting[data-screen=fight] #fight-pause-trigger{
   left:50%;transform:translateX(-50%);width:36px;height:25px;padding:0;border:1px solid #c9a3f263;
   background:#100b1cc9;color:#f7e0fe;font:700 14px Barlow,sans-serif
 }
-#duel-performance{position:absolute;z-index:4;left:50%;bottom:calc(var(--fight-inset) + max(8px,var(--fight-height) * .03) + 28px);
-  transform:translateX(-50%);color:#e8fbf2;font-size:11px;white-space:nowrap;background:#130d22e8;padding:.2em .55em;pointer-events:none}
+#duel-performance{position:absolute;z-index:4;right:max(4px,env(safe-area-inset-right));top:max(2px,env(safe-area-inset-top));
+  color:#a3ffd7;font:700 clamp(10px,1.32dvh,16px)/1.1 monospace;white-space:nowrap;background:#100a20dc;
+  padding:.15em .42em;border-radius:3px;pointer-events:none}
+body [data-fps-toggle][aria-pressed=true]{color:var(--gold);border-color:var(--gold)}
 #combat-pause{padding:clamp(12px,5dvh,52px) var(--edge);background:#0b0715ee}
 #combat-pause [role=dialog]{width:min(100%,980px);max-height:100%;overflow:auto;text-align:left;overscroll-behavior:contain}
 #combat-pause h2{color:#faf1ff}

@@ -3906,7 +3906,7 @@ function frame(now) {
   if(typeof arenaUI!=='undefined')arenaUI.sync();
   if(measureDuel){
     const measured=fx.performanceEnabled();
-    measureDuel(measured,phase,frameElapsed,measured ? fx.stats() : null,measured && !online && typeof combat2!=='undefined' && combat2.isPaused());
+    measureDuel(measured,phase,frameElapsed,fx,measured && !online && typeof combat2!=='undefined' && combat2.isPaused());
   }
   if (phase === 'characters' || phase === 'stages') {
     requestAnimationFrame(frame);
@@ -3960,7 +3960,7 @@ function frame(now) {
   drawCombatants(poses,quality);
   for(const a of poses)if(a.kind===1){
     milkAnimation.wave(ctx,a,quality,reduceMotion.matches);
-    if(!a.v2?.cinematic && phase==='fight')milkAnimation.attackFX(ctx,a,a.v2?.contactPose ?? a.v2?.attack,quality,reduceMotion.matches);
+    if(a.v2?.cinematic?.type!=='ultimate' && phase==='fight')milkAnimation.attackFX(ctx,a,a.v2?.contactPose ?? a.v2?.attack,quality,reduceMotion.matches);
   }
   drawEffects('front');
   fx?.projectiles(ctx,effects,effectPosition,actors);
@@ -4313,7 +4313,7 @@ function guestBasicPose(move,preview,player){
   const contactEnd=move.startup+combat2.definitions[move.name].active;
   const total=contactEnd+move.recovery;
   // A delayed snapshot can skip the active interval. Display its impact pose once.
-  if((move.pedro || move.combo || move.directional) && !timeline.impactDrawn && timeline.age>=move.startup &&
+  if((move.pedro || move.combo || move.directional || fighters[player].kind===1) && !timeline.impactDrawn && timeline.age>=move.startup &&
       (timeline.age<contactEnd || move.age>=move.startup && move.age<total)){
     timeline.impactDrawn=true;
     return {...move,age:Math.min(timeline.age,contactEnd-1)};

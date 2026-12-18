@@ -40,6 +40,7 @@ const maykimBearAnimation=(()=>{
     if(!images.has(name)){
       const image=new Image();
       image.src='frames/2-urso-'+name+(name==='slam'?'.webp':'.png');
+      image.decode?.().catch(()=>{});
       images.set(name,image);
     }
     return images.get(name);

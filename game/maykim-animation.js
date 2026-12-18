@@ -31,6 +31,7 @@ const maykimAnimation=(()=>{
     if(!pictures.has(name)){
       const image=new Image();
       image.src='frames/'+assets[name].file;
+      image.decode?.().catch(()=>{});
       pictures.set(name,image);
     }
     return pictures.get(name);

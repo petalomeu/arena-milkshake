@@ -528,10 +528,14 @@ const combat2 = (() => {
           (dashStrike || !(a.kind===10 && a.printedTier>=0 && action.startsWith('punch')))){
         const crouching=online.previewCrouch ?? a.v2.crouch;
         const name=moveFromStance(a,action,crouching);
-        const directional=stanceDirection(a,fighters[0],name,online.localKeys,crouching);
+        const air=a.y<ground || a.vy<0;
+        const directional=a.kind===1 && air ? (crouching?airborneMoves[1]?.[name]:undefined) :
+          a.kind===1 && dashStrike ? undefined : stanceDirection(a,fighters[0],name,online.localKeys,crouching);
         const repeat=a.v2.repetition;
         const {startup,recovery}=timings(a,name,false,repeat?.name===name && repeat.count>=2);
-        online.basicPreview={seq,startedAt:performance.now(),move:{name,age:0,startup,recovery,air:a.y<ground || a.vy<0,dashStrike,inputSeq:seq,directional}};
+        const previewStep=a.kind===1 && milkMoves[directional];
+        online.basicPreview={seq,startedAt:performance.now(),move:{name,age:0,startup:previewStep?.start ?? startup,
+          recovery:previewStep?.recover ?? recovery,air,dashStrike,inputSeq:seq,directional}};
       }
       if(down && !bearMode(a) && !automatic && !online.localKeys.has(a.keys[3]) && (action==='special1' || action==='special2'))predictAttack(a,Number(action.at(-1)),seq);
       predictGuestMotion(a,action,down,seq);
